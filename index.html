@@ -156,6 +156,10 @@
     }
 
     async function loadClients() {
+      if (!isMaster) {
+        clientsCache = [];
+        return;
+      }
       const { data, error } = await sb.from("clients").select("*").order("created_at", { ascending: false });
       if (error) return;
       clientsCache = data || [];
@@ -167,9 +171,36 @@
 
     async function loadClientView() {
       if (!activeClientId) {
-        await loadClients();
+        if (isMaster) await loadClients();
       }
-      if (!activeClientId) return;
+      if (!activeClientId) {
+        $("clientTitle").textContent = "Carte Fidélité";
+        $("clientMeta").textContent = "Ouvrez votre lien personnel ou scannez votre QR.";
+        renderStamps(0);
+        $("visitsList").innerHTML = "";
+        return;
+      }
+
+      if (!isMaster) {
+        const { data, error } = await sb.rpc("get_client_card", { p_client_id: activeClientId });
+        if (error || !data || !data.client) {
+          $("clientTitle").textContent = "Carte introuvable";
+          $("clientMeta").textContent = "Lien invalide ou accès restreint.";
+          renderStamps(0);
+          renderQR(null);
+          $("visitsList").innerHTML = "";
+          return;
+        }
+        const list = Array.isArray(data.visits) ? data.visits : [];
+        $("clientTitle").textContent = data.client.first_name || `Client ${activeClientId}`;
+        $("clientMeta").textContent = `Total coupes : ${list.length} · Tarif : 20 €`;
+        renderStamps(list.length);
+        renderQR(activeClientId);
+        $("visitsList").innerHTML = list.slice(0, 8).map(v =>
+          `<div class="list-item">${v.visit_date || ""} — ${v.style || "Coupe"} ${v.is_free ? "<strong>(Offerte)</strong>" : `(${v.price ?? 20} €)`}</div>`
+        ).join("");
+        return;
+      }
 
       const client = clientsCache.find(c => c.id === activeClientId);
       const { data: visits } = await sb
