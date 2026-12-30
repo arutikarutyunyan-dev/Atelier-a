@@ -105,7 +105,7 @@
     .chips button { margin: 0; padding: 10px 8px; font-size: 13px; }
     .qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: 18px; width: fit-content; margin: 14px auto 0; }
     .code-pill { margin-top: 10px; text-align: center; font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
-    .code-pill strong { color: var(--text); font-size: 16px; }
+    .code-pill strong { color: var(--text); font-size: 14px; word-break: break-all; }
     .gift-banner {
       border: 1px solid rgba(52, 211, 153, 0.6);
       background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(168, 85, 247, 0.16));
@@ -167,10 +167,11 @@
     </div>
 
     <div class="card hidden" id="loginCard">
-      <h2>Connexion Maître</h2>
+      <h2>Connexion</h2>
       <input id="emailInput" type="email" placeholder="Email (Supabase Auth)" autocomplete="email" />
       <input id="passInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
       <button id="loginBtn" type="button">Se connecter</button>
+      <button class="ghost hidden" id="clientLogoutBtn" type="button">Se déconnecter (Client)</button>
       <p id="loginMsg"></p>
     </div>
 
@@ -178,7 +179,7 @@
       <div class="hero">
         <div class="hero-kicker">Coiffure à domicile · Carte digitale</div>
         <div class="hero-title">Votre style, votre QR.</div>
-        <p style="color:rgba(255,255,255,0.88);">Ouvrez votre carte avec votre code à 4 chiffres ou créez-la en quelques secondes.</p>
+        <p style="color:rgba(255,255,255,0.88);">Activez votre carte avec votre code invité ou connectez-vous avec votre email.</p>
         <div class="hero-pills">
           <span class="pill">Tarif : 20 €</span>
           <span class="pill">5 coupes = 6e offerte</span>
@@ -186,24 +187,27 @@
         </div>
       </div>
       <div class="tabs">
-        <button type="button" id="tabOpenBtn">Ouvrir ma carte</button>
-        <button type="button" class="ghost" id="tabCreateBtn">Créer ma carte</button>
+        <button type="button" id="tabOpenBtn">Connexion / PIN</button>
+        <button type="button" class="ghost" id="tabCreateBtn">Activer avec code</button>
       </div>
       <div id="openForm">
+        <input id="authEmailInput" type="email" placeholder="Email de votre compte" autocomplete="email" />
+        <input id="authPassInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
+        <button id="emailSignInBtn" type="button">Se connecter & afficher mon QR</button>
+        <hr style="border:none;border-top:1px solid var(--line-soft);margin:14px 0;" />
+        <p style="font-size:12px;">Ou accès rapide par PIN (ancienne carte) :</p>
         <div class="row">
           <input id="openName" placeholder="Prénom" autocomplete="given-name" />
           <input id="openAge" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
         </div>
         <input id="openPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Code à 4 chiffres" />
-        <button id="openCardBtn" type="button">Afficher ma carte & QR</button>
+        <button class="ghost" id="openCardBtn" type="button">Afficher ma carte & QR (PIN)</button>
       </div>
       <div id="createForm" class="hidden">
-        <div class="row">
-          <input id="regName" placeholder="Prénom" autocomplete="given-name" />
-          <input id="regAge" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
-        </div>
-        <input id="regPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Code à 4 chiffres (ex: 7391)" />
-        <button id="createCardBtn" type="button">Créer ma carte & QR</button>
+        <input id="regInviteCode" type="text" placeholder="Code invité (ex: A5BEB1B6)" autocapitalize="characters" autocomplete="off" />
+        <input id="regEmail" type="email" placeholder="Email" autocomplete="email" />
+        <input id="regPassword" type="password" placeholder="Mot de passe (min. 6 caractères)" autocomplete="new-password" />
+        <button id="createCardBtn" type="button">Créer mon compte & QR</button>
       </div>
       <p id="entryMsg"></p>
     </div>
@@ -218,9 +222,9 @@
       <div class="gift-banner hidden" id="freeGiftBanner"><strong>Félicitations !</strong> Votre 6e coupe est offerte aujourd'hui.</div>
       <div class="stamps" id="stampsGrid"></div>
       <div class="qr-box" id="qrContainer"></div>
-      <div class="code-pill hidden" id="clientCodeBox">Code carte : <strong id="clientCodeValue">----</strong></div>
+      <div class="code-pill hidden" id="clientCodeBox">Token QR : <strong id="clientCodeValue">—</strong></div>
       <div class="row" style="margin-top:10px;">
-        <button class="ghost" id="copyLinkBtn" type="button">Copier le lien</button>
+        <button class="ghost" id="copyLinkBtn" type="button">Copier le lien QR</button>
         <button class="ghost" id="openHistoryBtn" type="button">Enregistrements</button>
       </div>
     </div>
@@ -319,24 +323,30 @@
 
     const SUPABASE_URL = "https://mnfoxykyrzxtsjskmrbb.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_hcAiMUlMtK0up6HArH4cfg_PTwkcFLN";
+    const REGISTER_QR_URL = `${SUPABASE_URL}/functions/v1/register-with-qr`;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const params = new URLSearchParams(location.search);
 
     let activeClientId = params.get("scan") || params.get("client") || null;
+    let activeQrToken = params.get("qr") || null;
+    let activeClientName = null;
     let pendingScanClientId = null;
-    let isMaster = false, clientsCache = [], visitCountsMap = {}, currentVisitsCache = [], openMenuClientId = null;
+    let isMaster = false, currentUser = null, clientsCache = [], visitCountsMap = {}, currentVisitsCache = [], openMenuClientId = null;
     let scannerStream = null, scannerRafId = null, scannerActive = false, detectorInstance = null;
     let tapCount = 0, tapTimer = null;
 
     const $ = (id) => document.getElementById(id);
-    const extractPin = (id) => (id ? String(id).match(/(\d{4})$/)?.[1] || null : null);
     const todayISO = () => new Date().toISOString().slice(0, 10);
-    const getScanUrl = (id) => `${location.origin}${location.pathname}?scan=${encodeURIComponent(id)}`;
 
-    function renderCodeBox(id) {
-      const pin = extractPin(id);
-      $("clientCodeBox").classList.toggle("hidden", !pin);
-      if (pin) $("clientCodeValue").textContent = pin;
+    function getQrPayload(clientId, token) {
+      if (token) return `${location.origin}${location.pathname}?qr=${encodeURIComponent(token)}`;
+      return `${location.origin}${location.pathname}?scan=${encodeURIComponent(clientId)}`;
+    }
+
+    function renderCodeBox(token, clientId) {
+      const value = token || clientId;
+      $("clientCodeBox").classList.toggle("hidden", !value);
+      if (value) $("clientCodeValue").textContent = token ? `${token.slice(0, 12)}…` : value;
     }
 
     function renderStamps(count) {
@@ -349,9 +359,11 @@
       $("freeGiftBanner").classList.toggle("hidden", !isSixthReward);
     }
 
-    function renderQR(id) {
+    function renderQR(clientId, token) {
       $("qrContainer").innerHTML = "";
-      if (id) new QRCode($("qrContainer"), { text: getScanUrl(id), width: 168, height: 168 });
+      if (clientId || token) {
+        new QRCode($("qrContainer"), { text: getQrPayload(clientId, token), width: 168, height: 168 });
+      }
     }
 
     function renderHistoryModal(title, list) {
@@ -362,10 +374,11 @@
     }
 
     function syncScreens() {
-      const hasClientCard = Boolean(activeClientId);
+      const hasClientCard = Boolean(activeClientId || activeQrToken);
       $("entryCard").classList.toggle("hidden", isMaster || hasClientCard);
       $("clientCard").classList.toggle("hidden", isMaster || !hasClientCard);
       $("masterCard").classList.toggle("hidden", !isMaster);
+      $("clientLogoutBtn").classList.toggle("hidden", !currentUser || isMaster);
       $("dockHomeBtn").classList.toggle("hidden", !hasClientCard && !isMaster);
       $("dockClientsBtn").classList.toggle("hidden", !isMaster);
       $("dockScanBtn").classList.toggle("hidden", !isMaster);
@@ -373,7 +386,68 @@
       $("clientsCountBadge").textContent = isMaster ? `${clientsCache.length} clients` : "Fidélité · 20 €";
     }
 
-    async function openVisitConfirm(clientId) {
+    async function registerWithInvite({ inviteCode, email, password }) {
+      const res = await fetch(REGISTER_QR_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify({
+          invite_code: inviteCode.trim().toUpperCase(),
+          email: email.trim(),
+          password
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `Erreur (${res.status})`);
+      }
+      return data;
+    }
+
+    async function hydrateClientForUser(user) {
+      if (!user) return false;
+      const { data: client } = await sb
+        .from("clients")
+        .select("id, name, first_name, personal_qr_token")
+        .eq("owner_user_id", user.id)
+        .maybeSingle();
+
+      if (client) {
+        activeClientId = client.id;
+        activeClientName = client.name || client.first_name || client.id;
+        activeQrToken = client.personal_qr_token || localStorage.getItem(`atelier_qr_${client.id}`) || null;
+        if (activeQrToken) localStorage.setItem(`atelier_qr_${client.id}`, activeQrToken);
+        return true;
+      }
+
+      const savedId = localStorage.getItem(`atelier_client_id_${user.id}`);
+      const savedToken = savedId ? localStorage.getItem(`atelier_qr_${savedId}`) : null;
+      if (savedId || savedToken) {
+        activeClientId = savedId;
+        activeQrToken = savedToken;
+        return true;
+      }
+      return false;
+    }
+
+    async function resolveClientByQrToken(token) {
+      const { data } = await sb
+        .from("clients")
+        .select("id, name, first_name, personal_qr_token")
+        .eq("personal_qr_token", token)
+        .maybeSingle();
+      return data || null;
+    }
+
+    async function openVisitConfirm(rawPayload) {
+      let clientId = rawPayload;
+      if (rawPayload && rawPayload.length > 30 && !rawPayload.startsWith("cli_")) {
+        const found = await resolveClientByQrToken(rawPayload);
+        if (found) clientId = found.id;
+      }
       pendingScanClientId = clientId;
       activeClientId = clientId;
       if ($("clientSelect").querySelector(`option[value="${CSS.escape(clientId)}"]`)) {
@@ -383,7 +457,7 @@
       const nextNum = (existing?.length || 0) + 1;
       const isFree = nextNum % 6 === 0;
       const client = clientsCache.find(c => c.id === clientId);
-      $("visitConfirmClient").textContent = `Client : ${client?.first_name || clientId} · Coupe #${nextNum}${isFree ? " (OFFERTE)" : ""}`;
+      $("visitConfirmClient").textContent = `Client : ${client?.name || client?.first_name || clientId} · Coupe #${nextNum}${isFree ? " (OFFERTE)" : ""}`;
       $("confirmStyleInput").value = "Coupe";
       $("confirmPriceInput").value = isFree ? "0" : "20";
       $("confirmNoteInput").value = "";
@@ -423,12 +497,12 @@
     async function deleteClientById(targetId) {
       if (!targetId) return;
       const client = clientsCache.find(c => c.id === targetId);
-      if (!confirm(`Supprimer ${client ? `${client.first_name} (${targetId})` : targetId} ?`)) return;
+      if (!confirm(`Supprimer ${client ? `${client.first_name || client.name} (${targetId})` : targetId} ?`)) return;
       const { error: vErr } = await sb.from("visits").delete().eq("client_id", targetId);
       if (vErr) { $("masterMsg").textContent = vErr.message; return; }
       const { error: cErr } = await sb.from("clients").delete().eq("id", targetId);
       if (cErr) { $("masterMsg").textContent = cErr.message; return; }
-      if (activeClientId === targetId) activeClientId = null;
+      if (activeClientId === targetId) { activeClientId = null; activeQrToken = null; }
       openMenuClientId = null;
       await loadClients();
       await loadActiveView();
@@ -436,13 +510,13 @@
 
     function renderClientsModal() {
       const q = ($("searchClientInput").value || "").trim().toLowerCase();
-      const filtered = clientsCache.filter(c => (c.first_name || "").toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q));
+      const filtered = clientsCache.filter(c => (c.first_name || c.name || "").toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q));
       $("clientsModalList").innerHTML = !filtered.length
         ? `<p style="padding:12px 0;">Aucun client.</p>`
         : filtered.map(c => {
             const count = visitCountsMap[c.id] || 0;
             const cycle = count === 0 ? 0 : (count % 6 === 0 ? 6 : count % 6);
-            return `<div class="client-row"><div><div style="font-weight:600;">${c.first_name} ${c.id === activeClientId ? '<span class="badge">Sélectionné</span>' : ""}</div><div style="font-size:12px;color:var(--muted);">${c.id} · ${count} coupes (${cycle}/6)</div></div><button class="dots-btn" type="button" data-menu-toggle="${c.id}">⋮</button><div class="client-menu ${openMenuClientId === c.id ? "" : "hidden"}"><button type="button" data-select-client="${c.id}">Sélectionner</button><button type="button" data-history-client="${c.id}">Enregistrements</button><button type="button" class="danger-item" data-delete-client="${c.id}">Supprimer</button></div></div>`;
+            return `<div class="client-row"><div><div style="font-weight:600;">${c.first_name || c.name || c.id} ${c.id === activeClientId ? '<span class="badge">Sélectionné</span>' : ""}</div><div style="font-size:12px;color:var(--muted);">${c.id} · ${count} coupes (${cycle}/6)</div></div><button class="dots-btn" type="button" data-menu-toggle="${c.id}">⋮</button><div class="client-menu ${openMenuClientId === c.id ? "" : "hidden"}"><button type="button" data-select-client="${c.id}">Sélectionner</button><button type="button" data-history-client="${c.id}">Enregistrements</button><button type="button" class="danger-item" data-delete-client="${c.id}">Supprimer</button></div></div>`;
           }).join("");
 
       $("clientsModalList").querySelectorAll("[data-menu-toggle]").forEach(btn => btn.onclick = (e) => { e.stopPropagation(); const id = btn.dataset.menuToggle; openMenuClientId = openMenuClientId === id ? null : id; renderClientsModal(); });
@@ -460,7 +534,7 @@
       const { data: allVisits } = await sb.from("visits").select("client_id");
       visitCountsMap = {};
       (allVisits || []).forEach(v => { visitCountsMap[v.client_id] = (visitCountsMap[v.client_id] || 0) + 1; });
-      $("clientSelect").innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.first_name} (${c.id})</option>`).join("");
+      $("clientSelect").innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.first_name || c.name || c.id} (${c.id})</option>`).join("");
       if (activeClientId && clientsCache.some(c => c.id === activeClientId)) $("clientSelect").value = activeClientId;
       else if (clientsCache.length) { activeClientId = clientsCache[0].id; $("clientSelect").value = activeClientId; }
       if (!$("clientsModal").classList.contains("hidden")) renderClientsModal();
@@ -468,14 +542,41 @@
 
     async function loadActiveView() {
       syncScreens();
-      if (isMaster || !activeClientId) return;
-      const { data, error } = await sb.rpc("get_client_card", { p_client_id: activeClientId });
-      if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; activeClientId = null; syncScreens(); return; }
-      currentVisitsCache = Array.isArray(data.visits) ? data.visits : [];
-      const age = localStorage.getItem(`atelier_age_${activeClientId}`);
-      $("clientTitle").textContent = data.client.first_name || activeClientId;
-      $("clientMetaStrip").innerHTML = [age ? `<span class="badge">${age} ans</span>` : "", `<span class="badge">Total : ${currentVisitsCache.length} coupes</span>`, `<span class="badge">Dernière : ${currentVisitsCache[0]?.visit_date || "—"}</span>`, `<span class="badge">20 €</span>`].filter(Boolean).join("");
-      renderStamps(currentVisitsCache.length); renderQR(activeClientId); renderCodeBox(activeClientId);
+      if (isMaster || (!activeClientId && !activeQrToken)) return;
+
+      if (!activeClientId && activeQrToken) {
+        const found = await resolveClientByQrToken(activeQrToken);
+        if (found) {
+          activeClientId = found.id;
+          activeClientName = found.name || found.first_name || found.id;
+        }
+      }
+
+      let visits = [];
+      let title = activeClientName || activeClientId || "Carte Fidélité";
+      if (activeClientId) {
+        const { data, error } = await sb.rpc("get_client_card", { p_client_id: activeClientId });
+        if (!error && data?.client) {
+          title = data.client.name || data.client.first_name || activeClientId;
+          visits = Array.isArray(data.visits) ? data.visits : [];
+        } else {
+          const { data: vRows } = await sb.from("visits").select("*").eq("client_id", activeClientId).order("created_at", { ascending: false });
+          visits = vRows || [];
+        }
+      }
+
+      currentVisitsCache = visits;
+      const age = activeClientId ? localStorage.getItem(`atelier_age_${activeClientId}`) : null;
+      $("clientTitle").textContent = title;
+      $("clientMetaStrip").innerHTML = [
+        age ? `<span class="badge">${age} ans</span>` : "",
+        `<span class="badge">Total : ${currentVisitsCache.length} coupes</span>`,
+        `<span class="badge">Dernière : ${currentVisitsCache[0]?.visit_date || "—"}</span>`,
+        `<span class="badge">20 €</span>`
+      ].filter(Boolean).join("");
+      renderStamps(currentVisitsCache.length);
+      renderQR(activeClientId, activeQrToken);
+      renderCodeBox(activeQrToken, activeClientId);
     }
 
     function stopScanner() {
@@ -507,14 +608,18 @@
               ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
               raw = window.jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data || null;
             }
-            let clientId = null;
+            let payload = null;
             if (raw) {
-              try { clientId = new URL(raw).searchParams.get("scan") || raw.trim(); }
-              catch (_) { clientId = raw.trim(); }
+              try {
+                const u = new URL(raw);
+                payload = u.searchParams.get("qr") || u.searchParams.get("scan") || u.searchParams.get("client") || raw.trim();
+              } catch (_) {
+                payload = raw.trim();
+              }
             }
-            if (clientId) {
+            if (payload) {
               stopScanner();
-              await openVisitConfirm(clientId);
+              await openVisitConfirm(payload);
               return;
             }
           } catch (_) {}
@@ -526,11 +631,16 @@
 
     async function refreshAuth() {
       const { data: { session } } = await sb.auth.getSession();
-      isMaster = Boolean(session);
-      $("authBadge").textContent = isMaster ? "Coiffeur" : "Client";
+      currentUser = session?.user || null;
+      isMaster = Boolean(currentUser && currentUser.app_metadata?.role === "master");
+      if (!isMaster && currentUser && !activeClientId && !activeQrToken) {
+        await hydrateClientForUser(currentUser);
+      }
+      $("authBadge").textContent = isMaster ? "Coiffeur" : (currentUser ? "Membre" : "Client");
       $("loginCard").classList.add("hidden");
       if (!isMaster) stopScanner();
-      await loadClients(); await loadActiveView();
+      await loadClients();
+      await loadActiveView();
     }
 
     document.querySelectorAll("[data-preset]").forEach(btn => {
@@ -544,23 +654,67 @@
 
     $("brandHomeBtn").onclick = () => { if (isMaster) return; tapCount++; clearTimeout(tapTimer); tapTimer = setTimeout(() => tapCount = 0, 500); if (tapCount >= 2) { tapCount = 0; $("loginCard").classList.toggle("hidden"); } };
     $("dockLoginBtn").onclick = () => { $("loginCard").classList.toggle("hidden"); $("loginCard").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
-    $("dockHomeBtn").onclick = () => { activeClientId = null; history.replaceState(null, "", location.pathname); $("clientsModal").classList.add("hidden"); $("historyModal").classList.add("hidden"); syncScreens(); };
+    $("dockHomeBtn").onclick = () => { activeClientId = null; activeQrToken = null; activeClientName = null; history.replaceState(null, "", location.pathname); $("clientsModal").classList.add("hidden"); $("historyModal").classList.add("hidden"); syncScreens(); };
     $("dockScanBtn").onclick = startScanner; $("openScannerBtn").onclick = startScanner; $("closeScannerBtn").onclick = stopScanner;
     $("dockClientsBtn").onclick = async () => { await loadClients(); $("searchClientInput").value = ""; renderClientsModal(); $("clientsModal").classList.remove("hidden"); };
     $("openClientsModalBtn").onclick = $("dockClientsBtn").onclick;
     $("closeClientsModalBtn").onclick = () => { openMenuClientId = null; $("clientsModal").classList.add("hidden"); };
     $("searchClientInput").oninput = renderClientsModal;
     $("deleteClientBtn").onclick = () => deleteClientById($("clientSelect").value || activeClientId);
-    $("copyLinkBtn").onclick = async () => { if (!activeClientId) return; await navigator.clipboard.writeText(getScanUrl(activeClientId)); $("copyLinkBtn").textContent = "Copié"; setTimeout(() => $("copyLinkBtn").textContent = "Copier le lien", 1500); };
+    $("copyLinkBtn").onclick = async () => { if (!activeClientId && !activeQrToken) return; await navigator.clipboard.writeText(getQrPayload(activeClientId, activeQrToken)); $("copyLinkBtn").textContent = "Copié"; setTimeout(() => $("copyLinkBtn").textContent = "Copier le lien QR", 1500); };
     $("tabOpenBtn").onclick = () => { $("openForm").classList.remove("hidden"); $("createForm").classList.add("hidden"); $("tabOpenBtn").classList.remove("ghost"); $("tabCreateBtn").classList.add("ghost"); };
     $("tabCreateBtn").onclick = () => { $("createForm").classList.remove("hidden"); $("openForm").classList.add("hidden"); $("tabCreateBtn").classList.remove("ghost"); $("tabOpenBtn").classList.add("ghost"); };
-    $("openCardBtn").onclick = async () => { const name = $("openName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), pin = $("openPin").value.trim(), age = $("openAge").value.trim(); const candidate = name ? `${name}_${pin}` : pin; const { data, error } = await sb.rpc("get_client_card", { p_client_id: candidate }); if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; return; } activeClientId = candidate; if (age) localStorage.setItem(`atelier_age_${candidate}`, age); await loadActiveView(); };
-    $("createCardBtn").onclick = async () => { const firstName = $("regName").value.trim(), age = $("regAge").value.trim(), pin = $("regPin").value.trim(); const { data, error } = await sb.rpc("register_client_card", { p_first_name: firstName, p_age: age ? Number(age) : null, p_pin: pin }); if (error || !data?.ok) { $("entryMsg").textContent = data?.error || error?.message || "Erreur."; return; } activeClientId = data.id; if (age) localStorage.setItem(`atelier_age_${data.id}`, age); await loadActiveView(); };
+
+    $("emailSignInBtn").onclick = async () => {
+      const email = $("authEmailInput").value.trim();
+      const password = $("authPassInput").value;
+      if (!email || !password) { $("entryMsg").textContent = "Entrez email et mot de passe."; return; }
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { $("entryMsg").textContent = error.message; return; }
+      $("entryMsg").textContent = "";
+      await hydrateClientForUser(data.user);
+      await refreshAuth();
+    };
+
+    $("openCardBtn").onclick = async () => {
+      const name = $("openName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), pin = $("openPin").value.trim(), age = $("openAge").value.trim();
+      const candidate = name ? `${name}_${pin}` : pin;
+      const { data, error } = await sb.rpc("get_client_card", { p_client_id: candidate });
+      if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; return; }
+      activeClientId = candidate;
+      activeQrToken = null;
+      if (age) localStorage.setItem(`atelier_age_${candidate}`, age);
+      await loadActiveView();
+    };
+
+    $("createCardBtn").onclick = async () => {
+      const inviteCode = $("regInviteCode").value.trim().toUpperCase();
+      const email = $("regEmail").value.trim();
+      const password = $("regPassword").value;
+      if (!inviteCode || !email || !password) { $("entryMsg").textContent = "Remplissez code invité, email et mot de passe."; return; }
+      $("entryMsg").textContent = "Activation en cours...";
+      try {
+        const res = await registerWithInvite({ inviteCode, email, password });
+        const { data: authData, error: signInErr } = await sb.auth.signInWithPassword({ email, password });
+        if (signInErr) { $("entryMsg").textContent = signInErr.message; return; }
+        activeClientId = res.client_id || null;
+        activeClientName = res.name || email;
+        activeQrToken = res.personal_qr_token || null;
+        if (authData?.user?.id && activeClientId) localStorage.setItem(`atelier_client_id_${authData.user.id}`, activeClientId);
+        if (activeClientId && activeQrToken) localStorage.setItem(`atelier_qr_${activeClientId}`, activeQrToken);
+        $("entryMsg").textContent = "";
+        await refreshAuth();
+      } catch (err) {
+        $("entryMsg").textContent = err.message || "Erreur d'activation.";
+      }
+    };
+
     $("openHistoryBtn").onclick = () => { renderHistoryModal(`Enregistrements — ${$("clientTitle").textContent}`, currentVisitsCache); $("historyModal").classList.remove("hidden"); };
     $("openSelectedHistoryBtn").onclick = async () => { const id = $("clientSelect").value || activeClientId; const { data: visits } = await sb.from("visits").select("*").eq("client_id", id).order("created_at", { ascending: false }); renderHistoryModal(`Enregistrements — ${id}`, visits || []); $("historyModal").classList.remove("hidden"); };
     $("closeHistoryModalBtn").onclick = () => $("historyModal").classList.add("hidden");
-    $("loginBtn").onclick = async () => { const { error } = await sb.auth.signInWithPassword({ email: $("emailInput").value.trim(), password: $("passInput").value }); $("loginMsg").textContent = error ? error.message : "Connecté."; if (!error) await refreshAuth(); };
-    $("logoutBtn").onclick = async () => { await sb.auth.signOut(); activeClientId = null; await refreshAuth(); };
+    $("loginBtn").onclick = async () => { const { data, error } = await sb.auth.signInWithPassword({ email: $("emailInput").value.trim(), password: $("passInput").value }); $("loginMsg").textContent = error ? error.message : "Connecté."; if (!error) { await hydrateClientForUser(data.user); await refreshAuth(); } };
+    $("clientLogoutBtn").onclick = async () => { await sb.auth.signOut(); currentUser = null; activeClientId = null; activeQrToken = null; activeClientName = null; history.replaceState(null, "", location.pathname); await refreshAuth(); };
+    $("logoutBtn").onclick = async () => { await sb.auth.signOut(); currentUser = null; activeClientId = null; activeQrToken = null; await refreshAuth(); };
     $("clientSelect").onchange = (e) => { activeClientId = e.target.value; };
     $("addClientBtn").onclick = async () => { const rawId = $("newClientId").value.trim().toLowerCase().replace(/\s+/g, "_"), first_name = $("newClientName").value.trim(), id = rawId || `${first_name.toLowerCase().replace(/\s+/g, "_")}_${Math.floor(1000 + Math.random() * 9000)}`; if (!first_name) return; const { error } = await sb.from("clients").insert({ id, first_name }); $("masterMsg").textContent = error ? error.message : `Ajouté : ${id}`; if (!error) { activeClientId = id; $("newClientId").value = ""; $("newClientName").value = ""; await loadClients(); } };
     refreshAuth();
