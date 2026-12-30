@@ -17,6 +17,7 @@
       --text: #f5f5f7;
       --muted: #9a9aa3;
       --accent: #ffffff;
+      --danger: #ff5c5c;
     }
     * { box-sizing: border-box; }
     body {
@@ -62,11 +63,39 @@
       background: var(--accent); color: var(--bg); font-weight: 600; cursor: pointer;
     }
     button.ghost { background: transparent; color: var(--text); }
+    button.danger {
+      background: transparent;
+      color: var(--danger);
+      border-color: rgba(255, 92, 92, 0.45);
+    }
     .row { display: flex; gap: 8px; }
     .qr-box { display: grid; place-items: center; padding: 12px; background: #fff; border-radius: 12px; width: fit-content; margin: 12px auto 0; }
+    .code-pill {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .code-pill strong { color: var(--text); font-size: 15px; }
     .list-item { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
     .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
     .hidden { display: none; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: grid; place-items: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal {
+      width: 100%; max-width: 500px; max-height: 82vh; overflow: auto;
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+    }
+    .client-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 0; border-top: 1px solid var(--line);
+    }
+    .client-row button { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -86,7 +115,7 @@
       <h2>Connexion Maître</h2>
       <input id="emailInput" type="email" placeholder="Email (Supabase Auth)" autocomplete="email" />
       <input id="passInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
-      <button id="loginBtn">Se connecter</button>
+      <button id="loginBtn" type="button">Se connecter</button>
       <p id="loginMsg"></p>
     </div>
 
@@ -98,27 +127,87 @@
       <p id="clientMeta">Ouvrez votre lien personnel ou scannez votre QR.</p>
       <div class="stamps" id="stampsGrid"></div>
       <div class="qr-box" id="qrContainer"></div>
+      <div class="code-pill hidden" id="clientCodeBox">Code carte : <strong id="clientCodeValue">----</strong></div>
       <div id="visitsList" style="margin-top:14px;"></div>
+    </div>
+
+    <div class="card" id="clientLookupCard">
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button type="button" id="tabOpenCardBtn" style="margin:0;">Ouvrir ma carte</button>
+        <button type="button" class="ghost" id="tabCreateCardBtn" style="margin:0;">Créer ma carte</button>
+      </div>
+
+      <div id="openCardForm">
+        <p>Entrez votre prénom, votre âge (optionnel) et votre code à 4 chiffres.</p>
+        <div class="row">
+          <input id="lookupNameInput" placeholder="Prénom" autocomplete="given-name" />
+          <input id="lookupAgeInput" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
+        </div>
+        <input
+          id="lookupCodeInput"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          placeholder="Code à 4 chiffres"
+        />
+        <button id="lookupClientBtn" type="button">Voir ma carte</button>
+      </div>
+
+      <div id="createCardForm" class="hidden">
+        <p>Choisissez votre prénom, votre âge et inventez un code à 4 chiffres pour votre QR.</p>
+        <div class="row">
+          <input id="regNameInput" placeholder="Prénom" autocomplete="given-name" />
+          <input id="regAgeInput" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
+        </div>
+        <input
+          id="regCodeInput"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]{4}"
+          maxlength="4"
+          placeholder="Inventez un code à 4 chiffres (ex: 7391)"
+        />
+        <button id="registerClientBtn" type="button">Créer ma carte</button>
+      </div>
+
+      <p id="lookupMsg"></p>
     </div>
 
     <div class="card hidden" id="masterCard">
       <h2>Mode Coiffeur</h2>
-      <label style="font-size:13px;color:var(--muted);">Client</label>
+      <label style="font-size:13px;color:var(--muted);">Client sélectionné</label>
       <select id="clientSelect"></select>
 
       <div class="row">
-        <input id="newClientId" placeholder="ID (ex: karim_84)" />
+        <button class="ghost" id="openClientsModalBtn" type="button">Liste clients</button>
+        <button class="danger" id="deleteClientBtn" type="button">Supprimer client</button>
+      </div>
+
+      <div class="row">
+        <input id="newClientId" placeholder="ID / Code 4 chiffres (ex: 4821)" />
         <input id="newClientName" placeholder="Prénom" />
       </div>
-      <button class="ghost" id="addClientBtn">Créer client</button>
+      <button class="ghost" id="addClientBtn" type="button">Créer client</button>
 
       <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
       <h3>Ajouter une coupe</h3>
       <input id="styleInput" placeholder="Style (ex: Dégradé, Ciseaux)" />
       <input id="noteInput" placeholder="Note (optionnel)" />
-      <button id="addVisitBtn">+1 Coupe (20 € / 6e offerte)</button>
-      <button class="ghost" id="logoutBtn">Déconnexion</button>
+      <button id="addVisitBtn" type="button">+1 Coupe (20 € / 6e offerte)</button>
+      <button class="ghost" id="logoutBtn" type="button">Déconnexion</button>
       <p id="masterMsg"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="clientsModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 style="margin:0;">Tous les clients</h2>
+        <button class="ghost" id="closeClientsModalBtn" type="button" style="width:auto;margin:0;padding:6px 12px;">Fermer</button>
+      </div>
+      <input id="searchClientInput" placeholder="Recherche par prénom ou ID..." />
+      <div id="clientsModalList" style="margin-top:8px;"></div>
     </div>
   </div>
 
@@ -131,8 +220,26 @@
     let activeClientId = params.get("scan") || params.get("client") || null;
     let isMaster = false;
     let clientsCache = [];
+    let visitCountsMap = {};
 
     const $ = (id) => document.getElementById(id);
+
+    function extractFourDigitCode(id) {
+      if (!id) return null;
+      const match = String(id).match(/(\d{4})$/);
+      return match ? match[1] : null;
+    }
+
+    function renderCodeBox(clientId) {
+      const code = extractFourDigitCode(clientId);
+      const box = $("clientCodeBox");
+      if (!code) {
+        box.classList.add("hidden");
+        return;
+      }
+      $("clientCodeValue").textContent = code;
+      box.classList.remove("hidden");
+    }
 
     function renderStamps(visitsCount) {
       const cycle = visitsCount % 6;
@@ -155,28 +262,93 @@
       new QRCode(box, { text: scanUrl, width: 156, height: 156 });
     }
 
+    function renderVisits(list) {
+      $("visitsList").innerHTML = (list || []).slice(0, 8).map(v =>
+        `<div class="list-item">${v.visit_date || ""} — ${v.style || "Coupe"} ${v.is_free ? "<strong>(Offerte)</strong>" : `(${v.price ?? 20} €)`}</div>`
+      ).join("");
+    }
+
+    function renderClientsModal() {
+      const q = ($("searchClientInput").value || "").trim().toLowerCase();
+      const filtered = clientsCache.filter(c =>
+        (c.first_name || "").toLowerCase().includes(q) ||
+        (c.id || "").toLowerCase().includes(q)
+      );
+
+      const box = $("clientsModalList");
+      if (!filtered.length) {
+        box.innerHTML = `<p style="padding:12px 0;">Aucun client trouvé.</p>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(c => {
+        const count = visitCountsMap[c.id] || 0;
+        const cycle = count % 6;
+        return `
+          <div class="client-row">
+            <div>
+              <div style="font-weight:600;">${c.first_name}</div>
+              <div style="font-size:12px;color:var(--muted);">${c.id} · ${count} coupes (${cycle}/6)</div>
+            </div>
+            <button type="button" data-pick-client="${c.id}">Ouvrir</button>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-pick-client]").forEach(btn => {
+        btn.onclick = async () => {
+          activeClientId = btn.getAttribute("data-pick-client");
+          $("clientSelect").value = activeClientId;
+          $("clientsModal").classList.add("hidden");
+          await loadClientView();
+        };
+      });
+    }
+
     async function loadClients() {
       if (!isMaster) {
         clientsCache = [];
+        visitCountsMap = {};
         return;
       }
+
       const { data, error } = await sb.from("clients").select("*").order("created_at", { ascending: false });
       if (error) return;
       clientsCache = data || [];
+
+      const { data: allVisits } = await sb.from("visits").select("client_id");
+      visitCountsMap = {};
+      (allVisits || []).forEach(v => {
+        visitCountsMap[v.client_id] = (visitCountsMap[v.client_id] || 0) + 1;
+      });
+
       if (!activeClientId && clientsCache.length) activeClientId = clientsCache[0].id;
       const sel = $("clientSelect");
       sel.innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.first_name} (${c.id})</option>`).join("");
-      if (activeClientId) sel.value = activeClientId;
+      if (activeClientId && clientsCache.some(c => c.id === activeClientId)) {
+        sel.value = activeClientId;
+      } else if (clientsCache.length) {
+        activeClientId = clientsCache[0].id;
+        sel.value = activeClientId;
+      } else {
+        activeClientId = null;
+      }
+
+      if (!$("clientsModal").classList.contains("hidden")) {
+        renderClientsModal();
+      }
     }
 
     async function loadClientView() {
-      if (!activeClientId) {
-        if (isMaster) await loadClients();
+      if (!activeClientId && isMaster) {
+        await loadClients();
       }
       if (!activeClientId) {
         $("clientTitle").textContent = "Carte Fidélité";
         $("clientMeta").textContent = "Ouvrez votre lien personnel ou scannez votre QR.";
         renderStamps(0);
+        renderQR(null);
+        renderCodeBox(null);
         $("visitsList").innerHTML = "";
         return;
       }
@@ -188,17 +360,20 @@
           $("clientMeta").textContent = "Lien invalide ou accès restreint.";
           renderStamps(0);
           renderQR(null);
+          renderCodeBox(null);
           $("visitsList").innerHTML = "";
           return;
         }
         const list = Array.isArray(data.visits) ? data.visits : [];
+        const savedAge = localStorage.getItem(`atelier_age_${activeClientId}`);
         $("clientTitle").textContent = data.client.first_name || `Client ${activeClientId}`;
-        $("clientMeta").textContent = `Total coupes : ${list.length} · Tarif : 20 €`;
+        $("clientMeta").textContent = savedAge
+          ? `${savedAge} ans · Total coupes : ${list.length} · Tarif : 20 €`
+          : `Total coupes : ${list.length} · Tarif : 20 €`;
         renderStamps(list.length);
         renderQR(activeClientId);
-        $("visitsList").innerHTML = list.slice(0, 8).map(v =>
-          `<div class="list-item">${v.visit_date || ""} — ${v.style || "Coupe"} ${v.is_free ? "<strong>(Offerte)</strong>" : `(${v.price ?? 20} €)`}</div>`
-        ).join("");
+        renderCodeBox(activeClientId);
+        renderVisits(list);
         return;
       }
 
@@ -214,10 +389,8 @@
       $("clientMeta").textContent = `Total coupes : ${list.length} · Tarif : 20 €`;
       renderStamps(list.length);
       renderQR(activeClientId);
-
-      $("visitsList").innerHTML = list.slice(0, 8).map(v =>
-        `<div class="list-item">${v.visit_date || ""} — ${v.style || "Coupe"} ${v.is_free ? "<strong>(Offerte)</strong>" : `(${v.price ?? 20} €)`}</div>`
-      ).join("");
+      renderCodeBox(activeClientId);
+      renderVisits(list);
     }
 
     async function refreshAuth() {
@@ -225,10 +398,96 @@
       isMaster = Boolean(session);
       $("authBadge").textContent = isMaster ? "Mode Coiffeur" : "Mode Client";
       $("masterCard").classList.toggle("hidden", !isMaster);
+      $("clientLookupCard").classList.toggle("hidden", isMaster);
       $("loginCard").classList.add("hidden");
+      if (!isMaster) $("clientsModal").classList.add("hidden");
       await loadClients();
       await loadClientView();
     }
+
+    $("tabOpenCardBtn").onclick = () => {
+      $("openCardForm").classList.remove("hidden");
+      $("createCardForm").classList.add("hidden");
+      $("tabOpenCardBtn").classList.remove("ghost");
+      $("tabCreateCardBtn").classList.add("ghost");
+      $("lookupMsg").textContent = "";
+    };
+
+    $("tabCreateCardBtn").onclick = () => {
+      $("createCardForm").classList.remove("hidden");
+      $("openCardForm").classList.add("hidden");
+      $("tabCreateCardBtn").classList.remove("ghost");
+      $("tabOpenCardBtn").classList.add("ghost");
+      $("lookupMsg").textContent = "";
+    };
+
+    $("registerClientBtn").onclick = async () => {
+      const firstName = $("regNameInput").value.trim();
+      const ageRaw = $("regAgeInput").value.trim();
+      const pin = $("regCodeInput").value.trim();
+
+      if (!firstName) {
+        $("lookupMsg").textContent = "Entrez votre prénom.";
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        $("lookupMsg").textContent = "Le code doit contenir exactement 4 chiffres.";
+        return;
+      }
+
+      $("lookupMsg").textContent = "Création de la carte...";
+      const { data, error } = await sb.rpc("register_client_card", {
+        p_first_name: firstName,
+        p_age: ageRaw ? Number(ageRaw) : null,
+        p_pin: pin
+      });
+
+      if (error || !data || !data.ok) {
+        $("lookupMsg").textContent = data?.error || error?.message || "Impossible de créer la carte.";
+        return;
+      }
+
+      activeClientId = data.id;
+      if (ageRaw) localStorage.setItem(`atelier_age_${data.id}`, ageRaw);
+      $("lookupMsg").textContent = `Carte créée. Code : ${data.pin}`;
+      await loadClientView();
+    };
+
+    $("lookupClientBtn").onclick = async () => {
+      const name = $("lookupNameInput").value.trim().toLowerCase();
+      const code = $("lookupCodeInput").value.trim();
+      const age = $("lookupAgeInput").value.trim();
+
+      if (!code && !name) {
+        $("lookupMsg").textContent = "Indiquez votre prénom ou votre code à 4 chiffres.";
+        return;
+      }
+
+      $("lookupMsg").textContent = "Recherche...";
+      const slug = name.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+      const candidateId = /^\d{4}$/.test(code) ? (slug ? `${slug}_${code}` : code) : slug;
+
+      const { data, error } = await sb.rpc("get_client_card", { p_client_id: candidateId });
+      if (error || !data || !data.client) {
+        if (/^\d{4}$/.test(code)) {
+          const fallback = await sb.rpc("get_client_card", { p_client_id: code });
+          if (!fallback.error && fallback.data && fallback.data.client) {
+            activeClientId = code;
+            if (age) localStorage.setItem(`atelier_age_${code}`, age);
+            $("lookupMsg").textContent = "Carte ouverte.";
+            await loadClientView();
+            return;
+          }
+        }
+        $("lookupMsg").textContent = "Carte non trouvée. Vérifiez le prénom ou le code à 4 chiffres.";
+        return;
+      }
+
+      activeClientId = candidateId;
+      if (age) localStorage.setItem(`atelier_age_${candidateId}`, age);
+      $("lookupMsg").textContent = "Carte ouverte.";
+      await loadClientView();
+    };
 
     $("toggleLoginBtn").onclick = () => {
       if (isMaster) {
@@ -258,12 +517,57 @@
       await loadClientView();
     };
 
+    $("openClientsModalBtn").onclick = async () => {
+      await loadClients();
+      $("searchClientInput").value = "";
+      renderClientsModal();
+      $("clientsModal").classList.remove("hidden");
+    };
+
+    $("closeClientsModalBtn").onclick = () => {
+      $("clientsModal").classList.add("hidden");
+    };
+
+    $("clientsModal").onclick = (e) => {
+      if (e.target === $("clientsModal")) $("clientsModal").classList.add("hidden");
+    };
+
+    $("searchClientInput").oninput = renderClientsModal;
+
+    $("deleteClientBtn").onclick = async () => {
+      const targetId = $("clientSelect").value || activeClientId;
+      if (!targetId) return;
+      const client = clientsCache.find(c => c.id === targetId);
+      const label = client ? `${client.first_name} (${targetId})` : targetId;
+      if (!confirm(`Supprimer le client ${label} et tout son historique ?`)) return;
+
+      $("masterMsg").textContent = "Suppression...";
+      const { error: visitsErr } = await sb.from("visits").delete().eq("client_id", targetId);
+      if (visitsErr) {
+        $("masterMsg").textContent = visitsErr.message;
+        return;
+      }
+
+      const { error: clientErr } = await sb.from("clients").delete().eq("id", targetId);
+      if (clientErr) {
+        $("masterMsg").textContent = clientErr.message;
+        return;
+      }
+
+      if (activeClientId === targetId) activeClientId = null;
+      $("masterMsg").textContent = `Client ${label} supprimé.`;
+      await loadClients();
+      await loadClientView();
+    };
+
     $("addClientBtn").onclick = async () => {
-      const id = $("newClientId").value.trim().toLowerCase().replace(/\s+/g, "_");
+      const rawId = $("newClientId").value.trim().toLowerCase().replace(/\s+/g, "_");
       const first_name = $("newClientName").value.trim();
-      if (!id || !first_name) return;
+      const randomPin = String(Math.floor(1000 + Math.random() * 9000));
+      const id = rawId || `${first_name.toLowerCase().replace(/\s+/g, "_")}_${randomPin}`;
+      if (!first_name) return;
       const { error } = await sb.from("clients").insert({ id, first_name });
-      $("masterMsg").textContent = error ? error.message : `Client ${first_name} ajouté.`;
+      $("masterMsg").textContent = error ? error.message : `Client ${first_name} ajouté (ID : ${id}).`;
       if (!error) {
         activeClientId = id;
         $("newClientId").value = "";
@@ -291,6 +595,7 @@
       if (!error) {
         $("styleInput").value = "";
         $("noteInput").value = "";
+        await loadClients();
         await loadClientView();
       }
     };
