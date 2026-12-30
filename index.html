@@ -72,7 +72,7 @@
       font-size: 12px; padding: 5px 11px; border-radius: 999px;
       background: rgba(17, 11, 36, 0.45); border: 1px solid rgba(255,255,255,0.22); color: #fff;
     }
-    .progress-track { height: 7px; border-radius: 999px; background: rgba(14, 9, 30, 0.75); overflow: hidden; margin-top: 10px; }
+    .progress-track { height: 7px; border-radius: 999px; background: rgba(14, 9, 30, 0.75); overflow: hidden; margin-top: 12px; }
     .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c084fc, #34d399); transition: width 0.25s ease; }
     h2, h3 { margin: 0 0 8px; font-weight: 650; letter-spacing: -0.015em; }
     p { margin: 6px 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
@@ -104,13 +104,38 @@
     .row { display: flex; gap: 8px; }
     .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .chips button { margin: 0; padding: 10px 8px; font-size: 13px; }
-    .qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: 18px; width: fit-content; margin: 14px auto 0; }
+    .qr-box { display: grid; place-items: center; padding: 16px; background: #fff; border-radius: 20px; width: fit-content; margin: 16px auto; }
     .code-pill { margin-top: 10px; text-align: center; font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
-    .code-pill strong { color: var(--text); font-size: 15px; word-break: break-all; }
+    .code-pill strong { color: var(--text); font-size: 16px; word-break: break-all; }
     .gift-banner {
       border: 1px solid rgba(52, 211, 153, 0.6);
       background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(168, 85, 247, 0.16));
-      color: #ecfff8; border-radius: 16px; padding: 13px 15px; margin-top: 12px; font-size: 14px;
+      color: #ecfff8; border-radius: 16px; padding: 13px 15px; margin-top: 12px; font-size: 14px; text-align: center;
+    }
+    .summary-box {
+      border-radius: 18px;
+      padding: 14px 16px;
+      background: rgba(17, 11, 36, 0.65);
+      border: 1px solid var(--line-soft);
+      margin-top: 12px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 6px 0;
+      font-size: 14px;
+    }
+    .summary-row + .summary-row { border-top: 1px solid var(--line-soft); }
+    .summary-label { color: var(--muted); }
+    .summary-val { font-weight: 600; color: var(--text); text-align: right; }
+    .remaining-text {
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: #e9d5ff;
+      margin-top: 12px;
     }
     .list-item { padding: 11px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
     .badge {
@@ -118,7 +143,6 @@
       border: 1px solid var(--line); border-radius: 999px; color: #e9d5ff;
       background: rgba(147, 51, 234, 0.24);
     }
-    .meta-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .status-ok { color: var(--ok); }
     .hidden { display: none; }
 
@@ -164,7 +188,7 @@
           <div class="badge" id="authBadge">Client</div>
         </div>
       </div>
-      <div class="badge" id="clientsCountBadge">Fidélité · 20 €</div>
+      <div class="badge" id="clientsCountBadge">Fidélité</div>
     </div>
 
     <div class="card hidden" id="loginCard">
@@ -172,7 +196,7 @@
       <input id="emailInput" type="email" placeholder="Email (Supabase Auth)" autocomplete="email" />
       <input id="passInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
       <button id="loginBtn" type="button">Se connecter</button>
-      <button class="ghost hidden" id="clientLogoutBtn" type="button">Se déconnecter (Client)</button>
+      <button class="ghost hidden" id="clientLogoutBtn" type="button">Se déconnecter</button>
       <p id="loginMsg"></p>
     </div>
 
@@ -180,35 +204,26 @@
       <div class="hero">
         <div class="hero-kicker">Coiffure à domicile · Carte digitale</div>
         <div class="hero-title">Votre style, votre QR.</div>
-        <p style="color:rgba(255,255,255,0.88);">Activez votre carte avec votre code invité ou connectez-vous avec votre email.</p>
+        <p style="color:rgba(255,255,255,0.88);">Activez votre carte avec votre code invité ou connectez-vous.</p>
         <div class="hero-pills">
-          <span class="pill">Tarif : 20 €</span>
           <span class="pill">5 coupes = 6e offerte</span>
           <span class="pill">QR instantané</span>
         </div>
       </div>
       <div class="tabs">
-        <button type="button" id="tabOpenBtn">Connexion / PIN</button>
+        <button type="button" id="tabOpenBtn">Connexion</button>
         <button type="button" class="ghost" id="tabCreateBtn">Activer avec code</button>
       </div>
       <div id="openForm">
         <input id="authEmailInput" type="email" placeholder="Email de votre compte" autocomplete="email" />
         <input id="authPassInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
-        <button id="emailSignInBtn" type="button">Se connecter & afficher mon QR</button>
-        <hr style="border:none;border-top:1px solid var(--line-soft);margin:14px 0;" />
-        <p style="font-size:12px;">Ou accès rapide par PIN (ancienne carte) :</p>
-        <div class="row">
-          <input id="openName" placeholder="Prénom" autocomplete="given-name" />
-          <input id="openAge" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
-        </div>
-        <input id="openPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Code à 4 chiffres" />
-        <button class="ghost" id="openCardBtn" type="button">Afficher ma carte & QR (PIN)</button>
+        <button id="emailSignInBtn" type="button">Se connecter</button>
       </div>
       <div id="createForm" class="hidden">
-        <input id="regInviteCode" type="text" placeholder="Code invité (ex: A5BEB1B6)" autocapitalize="characters" autocomplete="off" />
+        <input id="regInviteCode" type="text" placeholder="Code invité" autocapitalize="characters" autocomplete="off" />
         <input id="regEmail" type="email" placeholder="Email" autocomplete="email" />
         <input id="regPassword" type="password" placeholder="Mot de passe (min. 6 caractères)" autocomplete="new-password" />
-        <button id="createCardBtn" type="button">Créer mon compte & QR</button>
+        <button id="createCardBtn" type="button">Créer mon compte</button>
       </div>
       <p id="entryMsg"></p>
     </div>
@@ -219,19 +234,27 @@
         <span class="badge" id="progressBadge">0 / 6</span>
       </div>
       <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-      <div class="meta-strip" id="clientMetaStrip"></div>
-      <div class="gift-banner hidden" id="freeGiftBanner"><strong>Félicitations !</strong> Votre 6e coupe est offerte aujourd'hui.</div>
       <div class="stamps" id="stampsGrid"></div>
+
       <div class="qr-box" id="qrContainer"></div>
-      <div class="code-pill hidden" id="clientCodeBox">Token QR : <strong id="clientCodeValue">—</strong></div>
-      <div class="row" style="margin-top:10px;">
-        <button class="ghost" id="copyLinkBtn" type="button">Copier le lien QR</button>
-        <button class="ghost" id="openHistoryBtn" type="button">Enregistrements</button>
+
+      <div class="summary-box">
+        <div class="summary-row">
+          <span class="summary-label">Dernière coupe</span>
+          <span class="summary-val" id="lastStyleVal">—</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-label">Date et heure</span>
+          <span class="summary-val" id="lastDateTimeVal">—</span>
+        </div>
       </div>
+
+      <div class="remaining-text" id="remainingText">Encore 6 coupes avant la 6e offerte</div>
+      <div class="gift-banner hidden" id="freeGiftBanner"><strong>Félicitations !</strong> Votre 6e coupe est offerte.</div>
     </div>
 
     <div class="card hidden" id="masterCard">
-      <h2>Espace Coiffeur</h2>
+      <h2>Espace Coiffeur · 20 €</h2>
       <div class="row">
         <button id="openScannerBtn" type="button">Scanner QR</button>
         <button class="ghost" id="openClientsModalBtn" type="button">Tous les clients</button>
@@ -243,15 +266,15 @@
         <button class="danger" id="deleteClientBtn" type="button">Supprimer</button>
       </div>
       <div class="row">
-        <input id="newClientId" placeholder="ID / Code 4 chiffres" />
+        <input id="newClientId" placeholder="ID client" />
         <input id="newClientName" placeholder="Prénom" />
       </div>
       <button class="ghost" id="addClientBtn" type="button">Créer client</button>
 
       <hr style="border:none;border-top:1px solid var(--line-soft);margin:14px 0;" />
-      <h3>Codes invités</h3>
+      <h3>Code invité client</h3>
       <div class="row">
-        <button class="ghost" id="genInviteBtn" type="button">Générer un code</button>
+        <button id="genInviteBtn" type="button">Générer un code</button>
         <button class="ghost" id="copyInviteBtn" type="button" disabled>Copier</button>
       </div>
       <div class="code-pill hidden" id="inviteCodeBox">Code : <strong id="inviteCodeValue">—</strong></div>
@@ -290,9 +313,9 @@
       </div>
       <p id="visitConfirmClient">Client : —</p>
       <div class="chips">
-        <button type="button" class="ghost" data-preset="Coupe" data-price="20">Coupe</button>
-        <button type="button" class="ghost" data-preset="Coupe + Barbe" data-price="25">Coupe + Barbe</button>
-        <button type="button" class="ghost" data-preset="Barbe" data-price="10">Barbe</button>
+        <button type="button" class="ghost" data-preset="Coupe" data-price="20">Coupe · 20 €</button>
+        <button type="button" class="ghost" data-preset="Coupe + Barbe" data-price="25">Coupe+Barbe · 25 €</button>
+        <button type="button" class="ghost" data-preset="Barbe" data-price="10">Barbe · 10 €</button>
       </div>
       <input id="confirmStyleInput" placeholder="Prestation (ex: Coupe, Coupe + Barbe)" />
       <input id="confirmPriceInput" type="number" min="0" step="1" placeholder="Prix (€)" />
@@ -342,7 +365,7 @@
     let activeClientName = null;
     let pendingScanClientId = null;
     let lastInviteCode = null;
-    let isMaster = false, currentUser = null, clientsCache = [], visitCountsMap = {}, currentVisitsCache = [], openMenuClientId = null;
+    let isMaster = false, currentUser = null, clientsCache = [], visitCountsMap = {}, openMenuClientId = null;
     let scannerStream = null, scannerRafId = null, scannerActive = false, detectorInstance = null;
     let tapCount = 0, tapTimer = null;
 
@@ -361,26 +384,47 @@
       return `${location.origin}${location.pathname}?scan=${encodeURIComponent(clientId)}`;
     }
 
-    function renderCodeBox(token, clientId) {
-      const value = token || clientId;
-      $("clientCodeBox").classList.toggle("hidden", !value);
-      if (value) $("clientCodeValue").textContent = token ? `${token.slice(0, 12)}…` : value;
+    function formatLastVisitDateTime(visit) {
+      if (!visit) return "—";
+      if (visit.created_at) {
+        const d = new Date(visit.created_at);
+        if (!Number.isNaN(d.getTime())) {
+          return d.toLocaleString("fr-FR", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        }
+      }
+      return visit.visit_date || "—";
     }
 
-    function renderStamps(count) {
+    function renderLoyalty(count, lastVisit) {
       const isSixthReward = count > 0 && count % 6 === 0;
       const cycle = count === 0 ? 0 : (isSixthReward ? 6 : count % 6);
+      const remaining = isSixthReward ? 0 : (6 - cycle);
+
       $("stampsGrid").innerHTML = Array.from({ length: 6 }, (_, i) => i + 1)
         .map(i => `<div class="stamp${i <= cycle ? " done" : ""}${i === 6 ? " free" : ""}">${i === 6 ? "OFF" : i}</div>`).join("");
       $("progressBadge").textContent = `${cycle} / 6`;
       $("progressFill").style.width = `${(cycle / 6) * 100}%`;
+
+      $("lastStyleVal").textContent = lastVisit?.style || "—";
+      $("lastDateTimeVal").textContent = formatLastVisitDateTime(lastVisit);
+
       $("freeGiftBanner").classList.toggle("hidden", !isSixthReward);
+      $("remainingText").classList.toggle("hidden", isSixthReward);
+      $("remainingText").textContent = remaining === 1
+        ? "Encore 1 coupe avant la 6e offerte"
+        : `Encore ${remaining} coupes avant la 6e offerte`;
     }
 
     function renderQR(clientId, token) {
       $("qrContainer").innerHTML = "";
       if (clientId || token) {
-        new QRCode($("qrContainer"), { text: getQrPayload(clientId, token), width: 168, height: 168 });
+        new QRCode($("qrContainer"), { text: getQrPayload(clientId, token), width: 176, height: 176 });
       }
     }
 
@@ -388,7 +432,7 @@
       $("historyTitle").textContent = title;
       $("historyList").innerHTML = !list.length
         ? `<p>Aucune coupe enregistrée.</p>`
-        : list.map((v, idx) => `<div class="list-item">${idx === 0 ? '<span class="badge">Dernière</span> ' : ""}<strong>${v.visit_date || todayISO()}</strong> — ${v.style || "Coupe"} ${v.is_free ? '<strong class="status-ok">(Offerte)</strong>' : `(${v.price ?? 20} €)`}</div>`).join("");
+        : list.map((v, idx) => `<div class="list-item">${idx === 0 ? '<span class="badge">Dernière</span> ' : ""}<strong>${formatLastVisitDateTime(v)}</strong> — ${v.style || "Coupe"} ${v.is_free ? '<strong class="status-ok">(Offerte)</strong>' : `(${v.price ?? 20} €)`}</div>`).join("");
     }
 
     function syncScreens() {
@@ -401,7 +445,7 @@
       $("dockClientsBtn").classList.toggle("hidden", !isMaster);
       $("dockScanBtn").classList.toggle("hidden", !isMaster);
       $("dockLoginBtn").classList.toggle("hidden", isMaster);
-      $("clientsCountBadge").textContent = isMaster ? `${clientsCache.length} clients` : "Fidélité · 20 €";
+      $("clientsCountBadge").textContent = isMaster ? `${clientsCache.length} clients · 20 €` : "Fidélité";
     }
 
     async function registerWithInvite({ inviteCode, email, password }) {
@@ -571,11 +615,11 @@
       }
 
       let visits = [];
-      let title = activeClientName || activeClientId || "Carte Fidélité";
+      let title = activeClientName || "Carte Fidélité";
       if (activeClientId) {
         const { data, error } = await sb.rpc("get_client_card", { p_client_id: activeClientId });
         if (!error && data?.client) {
-          title = data.client.name || data.client.first_name || activeClientId;
+          title = data.client.name || data.client.first_name || "Carte Fidélité";
           visits = Array.isArray(data.visits) ? data.visits : [];
         } else {
           const { data: vRows } = await sb.from("visits").select("*").eq("client_id", activeClientId).order("created_at", { ascending: false });
@@ -583,18 +627,9 @@
         }
       }
 
-      currentVisitsCache = visits;
-      const age = activeClientId ? localStorage.getItem(`atelier_age_${activeClientId}`) : null;
       $("clientTitle").textContent = title;
-      $("clientMetaStrip").innerHTML = [
-        age ? `<span class="badge">${age} ans</span>` : "",
-        `<span class="badge">Total : ${currentVisitsCache.length} coupes</span>`,
-        `<span class="badge">Dernière : ${currentVisitsCache[0]?.visit_date || "—"}</span>`,
-        `<span class="badge">20 €</span>`
-      ].filter(Boolean).join("");
-      renderStamps(currentVisitsCache.length);
+      renderLoyalty(visits.length, visits[0] || null);
       renderQR(activeClientId, activeQrToken);
-      renderCodeBox(activeQrToken, activeClientId);
     }
 
     function stopScanner() {
@@ -679,7 +714,6 @@
     $("closeClientsModalBtn").onclick = () => { openMenuClientId = null; $("clientsModal").classList.add("hidden"); };
     $("searchClientInput").oninput = renderClientsModal;
     $("deleteClientBtn").onclick = () => deleteClientById($("clientSelect").value || activeClientId);
-    $("copyLinkBtn").onclick = async () => { if (!activeClientId && !activeQrToken) return; await navigator.clipboard.writeText(getQrPayload(activeClientId, activeQrToken)); $("copyLinkBtn").textContent = "Copié"; setTimeout(() => $("copyLinkBtn").textContent = "Copier le lien QR", 1500); };
     $("tabOpenBtn").onclick = () => { $("openForm").classList.remove("hidden"); $("createForm").classList.add("hidden"); $("tabOpenBtn").classList.remove("ghost"); $("tabCreateBtn").classList.add("ghost"); };
     $("tabCreateBtn").onclick = () => { $("createForm").classList.remove("hidden"); $("openForm").classList.add("hidden"); $("tabCreateBtn").classList.remove("ghost"); $("tabOpenBtn").classList.add("ghost"); };
 
@@ -692,17 +726,6 @@
       $("entryMsg").textContent = "";
       await hydrateClientForUser(data.user);
       await refreshAuth();
-    };
-
-    $("openCardBtn").onclick = async () => {
-      const name = $("openName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), pin = $("openPin").value.trim(), age = $("openAge").value.trim();
-      const candidate = name ? `${name}_${pin}` : pin;
-      const { data, error } = await sb.rpc("get_client_card", { p_client_id: candidate });
-      if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; return; }
-      activeClientId = candidate;
-      activeQrToken = null;
-      if (age) localStorage.setItem(`atelier_age_${candidate}`, age);
-      await loadActiveView();
     };
 
     $("createCardBtn").onclick = async () => {
@@ -727,7 +750,6 @@
       }
     };
 
-    $("openHistoryBtn").onclick = () => { renderHistoryModal(`Enregistrements — ${$("clientTitle").textContent}`, currentVisitsCache); $("historyModal").classList.remove("hidden"); };
     $("openSelectedHistoryBtn").onclick = async () => { const id = $("clientSelect").value || activeClientId; const { data: visits } = await sb.from("visits").select("*").eq("client_id", id).order("created_at", { ascending: false }); renderHistoryModal(`Enregistrements — ${id}`, visits || []); $("historyModal").classList.remove("hidden"); };
     $("closeHistoryModalBtn").onclick = () => $("historyModal").classList.add("hidden");
     $("loginBtn").onclick = async () => { const { data, error } = await sb.auth.signInWithPassword({ email: $("emailInput").value.trim(), password: $("passInput").value }); $("loginMsg").textContent = error ? error.message : "Connecté."; if (!error) { await hydrateClientForUser(data.user); await refreshAuth(); } };
@@ -742,17 +764,25 @@
       $("genInviteBtn").disabled = true;
       $("masterMsg").textContent = "Création du code...";
       try {
-        const { error } = await sb
-          .from("card_invites")
-          .insert({ code, created_by: currentUser.id, used: false });
-        if (error) throw error;
+        let savedInDb = false;
+        const attempts = [
+          () => sb.from("card_invites").insert({ code, created_by: currentUser.id, used: false }),
+          () => sb.from("card_invites").insert({ code })
+        ];
+        for (const fn of attempts) {
+          const { error } = await fn();
+          if (!error) { savedInDb = true; break; }
+        }
 
         lastInviteCode = code;
         $("inviteCodeValue").textContent = code;
         $("inviteCodeBox").classList.remove("hidden");
         $("copyInviteBtn").disabled = false;
         $("copyInviteBtn").textContent = "Copier";
-        $("masterMsg").textContent = `Code invité créé : ${code}`;
+        try { await navigator.clipboard.writeText(code); $("copyInviteBtn").textContent = "Copié"; setTimeout(() => { $("copyInviteBtn").textContent = "Copier"; }, 1500); } catch (_) {}
+        $("masterMsg").textContent = savedInDb
+          ? `Code créé et copié : ${code}`
+          : `Code généré (vérifie RLS card_invites) : ${code}`;
       } catch (err) {
         $("masterMsg").textContent = `Erreur invite : ${err.message || err}`;
       } finally {
