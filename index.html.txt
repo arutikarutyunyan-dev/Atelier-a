@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Atelier A — Fidélité</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card: #131317;
+      --line: #27272e;
+      --line-soft: rgba(255, 255, 255, 0.08);
+      --text: #f5f5f7;
+      --muted: #9a9aa6;
+      --accent: #ffffff;
+      --danger: #ff5c5c;
+      --ok: #38d399;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background:
+        radial-gradient(ellipse 90% 42% at 50% -8%, rgba(255, 255, 255, 0.11), transparent 65%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.014) 0px,
+          rgba(255, 255, 255, 0.014) 1px,
+          transparent 1px,
+          transparent 64px
+        ),
+        var(--bg);
+      color: var(--text);
+      padding: 18px 16px calc(108px + var(--safe-b));
+      min-height: 100vh;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    .top {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+    .mono {
+      width: 46px; height: 46px; border: 1.5px solid var(--accent);
+      background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.02));
+      display: grid; place-items: center; font-weight: 700; font-size: 21px;
+      letter-spacing: 0.06em; border-radius: 13px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(25, 25, 30, 0.96) 0%, rgba(16, 16, 20, 0.98) 100%);
+      border: 1px solid var(--line); border-radius: 22px; padding: 20px; margin-bottom: 14px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .hero {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: radial-gradient(circle at 92% 12%, rgba(255, 255, 255, 0.11), transparent 52%), linear-gradient(160deg, #15151a 0%, #0d0d10 100%);
+      border-radius: 18px; padding: 18px; margin-bottom: 16px;
+    }
+    .hero-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--muted); margin-bottom: 6px; }
+    .hero-title { font-size: 24px; font-weight: 650; letter-spacing: -0.025em; margin: 0 0 6px; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .pill { font-size: 12px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--text); background: rgba(255,255,255,0.04); }
+    .progress-track { height: 6px; border-radius: 999px; background: #0b0b0e; border: 1px solid var(--line-soft); overflow: hidden; margin-top: 10px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s ease; }
+    h2, h3 { margin: 0 0 8px; font-weight: 600; letter-spacing: -0.015em; }
+    p { margin: 6px 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: #0c0c0f; border: 1px solid var(--line); margin-bottom: 14px; }
+    .tabs button { margin: 0; border: none; border-radius: 10px; padding: 10px; font-size: 14px; }
+    .tabs button.ghost { background: transparent; color: var(--muted); }
+    .stamps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 14px 0; }
+    .stamp { aspect-ratio: 1; border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,0.02); display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+    .stamp.done { background: var(--accent); color: var(--bg); font-weight: 700; border-color: var(--accent); }
+    .stamp.free { border-style: dashed; }
+    input, select, button { width: 100%; border-radius: 13px; border: 1px solid var(--line); background: #0c0c10; color: var(--text); padding: 12px 14px; font-size: 15px; margin-top: 8px; }
+    button { background: var(--accent); color: var(--bg); font-weight: 600; cursor: pointer; }
+    button.ghost { background: rgba(255,255,255,0.02); color: var(--text); }
+    button.danger { background: rgba(255, 92, 92, 0.06); color: var(--danger); border-color: rgba(255, 92, 92, 0.42); }
+    .row { display: flex; gap: 8px; }
+    .qr-box { display: grid; place-items: center; padding: 14px; background: #fff; border-radius: 16px; width: fit-content; margin: 14px auto 0; }
+    .code-pill { margin-top: 10px; text-align: center; font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
+    .code-pill strong { color: var(--text); font-size: 16px; }
+    .gift-banner { border: 1px solid rgba(56, 211, 153, 0.55); background: linear-gradient(135deg, rgba(56, 211, 153, 0.18), rgba(56, 211, 153, 0.06)); color: #e4fff5; border-radius: 15px; padding: 13px 15px; margin-top: 12px; font-size: 14px; }
+    .list-item { padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .badge { display: inline-block; font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: rgba(255,255,255,0.03); }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .status-ok { color: var(--ok); }
+    .hidden { display: none; }
+    .bottom-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 16px calc(12px + var(--safe-b)); background: linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.95) 35%); backdrop-filter: blur(16px); pointer-events: none; }
+    .dock-inner { max-width: 520px; margin: 0 auto; display: flex; gap: 8px; background: rgba(22, 22, 27, 0.94); border: 1px solid var(--line); border-radius: 18px; padding: 6px; pointer-events: auto; }
+    .dock-inner button { margin: 0; padding: 11px 12px; font-size: 13px; border-radius: 13px; flex: 1; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); display: grid; place-items: center; padding: 16px; z-index: 60; }
+    .modal-backdrop.hidden { display: none; }
+    .modal { width: 100%; max-width: 500px; max-height: 86vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+    video.scanner-video { width: 100%; border-radius: 14px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line); margin-top: 10px; }
+    .client-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .dots-btn { width: 36px; height: 36px; margin: 0; padding: 0; display: grid; place-items: center; font-size: 18px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
+    .client-menu { position: absolute; right: 0; top: 48px; z-index: 20; min-width: 175px; background: #1d1d24; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+    .client-menu button { margin: 0; padding: 9px 12px; font-size: 13px; text-align: left; background: transparent; color: var(--text); border: none; border-radius: 8px; }
+    .client-menu button.danger-item { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand" id="brandHomeBtn" title="Double-tap : accès maître">
+        <div class="mono">A</div>
+        <div>
+          <div style="font-weight:650;">Atelier A</div>
+          <div class="badge" id="authBadge">Client</div>
+        </div>
+      </div>
+      <div class="badge" id="clientsCountBadge">Fidélité · 20 €</div>
+    </div>
+
+    <div class="card hidden" id="loginCard">
+      <h2>Connexion Maître</h2>
+      <input id="emailInput" type="email" placeholder="Email (Supabase Auth)" autocomplete="email" />
+      <input id="passInput" type="password" placeholder="Mot de passe" autocomplete="current-password" />
+      <button id="loginBtn" type="button">Se connecter</button>
+      <p id="loginMsg"></p>
+    </div>
+
+    <div class="card" id="entryCard">
+      <div class="hero">
+        <div class="hero-kicker">Coiffure à domicile · Carte digitale</div>
+        <div class="hero-title">Votre style, votre QR.</div>
+        <p>Ouvrez votre carte fidélité avec votre code à 4 chiffres ou créez-la en quelques secondes.</p>
+        <div class="hero-pills">
+          <span class="pill">Tarif : 20 €</span>
+          <span class="pill">5 coupes = 6e offerte</span>
+          <span class="pill">QR instantané</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <button type="button" id="tabOpenBtn">Ouvrir ma carte</button>
+        <button type="button" class="ghost" id="tabCreateBtn">Créer ma carte</button>
+      </div>
+      <div id="openForm">
+        <div class="row">
+          <input id="openName" placeholder="Prénom" autocomplete="given-name" />
+          <input id="openAge" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
+        </div>
+        <input id="openPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Code à 4 chiffres" />
+        <button id="openCardBtn" type="button">Afficher ma carte & QR</button>
+      </div>
+      <div id="createForm" class="hidden">
+        <div class="row">
+          <input id="regName" placeholder="Prénom" autocomplete="given-name" />
+          <input id="regAge" type="number" min="1" max="120" placeholder="Âge" style="max-width:110px;" />
+        </div>
+        <input id="regPin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Code à 4 chiffres (ex: 7391)" />
+        <button id="createCardBtn" type="button">Créer ma carte & QR</button>
+      </div>
+      <p id="entryMsg"></p>
+    </div>
+
+    <div class="card hidden" id="clientCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 id="clientTitle" style="margin:0;">Carte Fidélité</h2>
+        <span class="badge" id="progressBadge">0 / 6</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="meta-strip" id="clientMetaStrip"></div>
+      <div class="gift-banner hidden" id="freeGiftBanner"><strong>Félicitations !</strong> Votre 6e coupe est offerte aujourd'hui.</div>
+      <div class="stamps" id="stampsGrid"></div>
+      <div class="qr-box" id="qrContainer"></div>
+      <div class="code-pill hidden" id="clientCodeBox">Code carte : <strong id="clientCodeValue">----</strong></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="ghost" id="copyLinkBtn" type="button">Copier le lien</button>
+        <button class="ghost" id="openHistoryBtn" type="button">Enregistrements</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="masterCard">
+      <h2>Espace Coiffeur</h2>
+      <div class="row">
+        <button id="openScannerBtn" type="button">Scanner QR (+1 Coupe)</button>
+        <button class="ghost" id="openClientsModalBtn" type="button">Tous les clients</button>
+      </div>
+      <label style="display:block;font-size:13px;color:var(--muted);margin-top:12px;">Client sélectionné</label>
+      <select id="clientSelect"></select>
+      <div class="row">
+        <button class="ghost" id="openSelectedHistoryBtn" type="button">Enregistrements</button>
+        <button class="danger" id="deleteClientBtn" type="button">Supprimer</button>
+      </div>
+      <div class="row">
+        <input id="newClientId" placeholder="ID / Code 4 chiffres" />
+        <input id="newClientName" placeholder="Prénom" />
+      </div>
+      <button class="ghost" id="addClientBtn" type="button">Créer client</button>
+      <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;" />
+      <h3>Coupe manuelle</h3>
+      <input id="styleInput" placeholder="Nom de la coupe (ex: Dégradé)" />
+      <input id="noteInput" placeholder="Note (optionnel)" />
+      <button id="addVisitBtn" type="button">+1 Coupe (20 € / 6e offerte)</button>
+      <button class="ghost" id="logoutBtn" type="button">Déconnexion</button>
+      <p id="masterMsg"></p>
+    </div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="dock-inner">
+      <button class="ghost hidden" id="dockHomeBtn" type="button">Accueil</button>
+      <button class="ghost hidden" id="dockScanBtn" type="button">Scanner</button>
+      <button class="ghost hidden" id="dockClientsBtn" type="button">Clients</button>
+      <button class="hidden" id="dockLoginBtn" type="button">Connexion</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="scannerModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;">Scanner QR</h2>
+        <button class="ghost" id="closeScannerBtn" type="button" style="width:auto;margin:0;padding:6px 12px;">Fermer</button>
+      </div>
+      <select id="scanStyleSelect">
+        <option value="Coupe">Coupe</option>
+        <option value="Dégradé">Dégradé</option>
+        <option value="Taper fade">Taper fade</option>
+        <option value="Ciseaux">Ciseaux</option>
+        <option value="Barbe + Coupe">Barbe + Coupe</option>
+      </select>
+      <video class="scanner-video" id="scannerVideo" playsinline muted autoplay></video>
+      <canvas id="scannerCanvas" class="hidden"></canvas>
+      <p id="scannerStatus">Initialisation caméra...</p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="clientsModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 style="margin:0;">Tous les clients</h2>
+        <button class="ghost" id="closeClientsModalBtn" type="button" style="width:auto;margin:0;padding:6px 12px;">Fermer</button>
+      </div>
+      <input id="searchClientInput" placeholder="Recherche par prénom ou ID..." />
+      <div id="clientsModalList" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="historyModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 id="historyTitle" style="margin:0;">Enregistrements</h2>
+        <button class="ghost" id="closeHistoryModalBtn" type="button" style="width:auto;margin:0;padding:6px 12px;">Fermer</button>
+      </div>
+      <div id="historyList" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://mnfoxykyrzxtsjskmrbb.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_hcAiMUlMtK0up6HArH4cfg_PTwkcFLN";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const params = new URLSearchParams(location.search);
+    const secretMasterTrigger = params.get("master") === "1";
+
+    let activeClientId = params.get("scan") || params.get("client") || null;
+    let isMaster = false, clientsCache = [], visitCountsMap = {}, currentVisitsCache = [], openMenuClientId = null;
+    let scannerStream = null, scannerRafId = null, scannerActive = false, detectorInstance = null;
+    let lastScanKey = "", lastScanAt = 0, tapCount = 0, tapTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const extractPin = (id) => (id ? String(id).match(/(\d{4})$/)?.[1] || null : null);
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const getScanUrl = (id) => `${location.origin}${location.pathname}?scan=${encodeURIComponent(id)}`;
+
+    function renderCodeBox(id) {
+      const pin = extractPin(id);
+      $("clientCodeBox").classList.toggle("hidden", !pin);
+      if (pin) $("clientCodeValue").textContent = pin;
+    }
+
+    function renderStamps(count) {
+      const isSixthReward = count > 0 && count % 6 === 0;
+      const cycle = count === 0 ? 0 : (isSixthReward ? 6 : count % 6);
+      $("stampsGrid").innerHTML = Array.from({ length: 6 }, (_, i) => i + 1)
+        .map(i => `<div class="stamp${i <= cycle ? " done" : ""}${i === 6 ? " free" : ""}">${i === 6 ? "OFF" : i}</div>`).join("");
+      $("progressBadge").textContent = `${cycle} / 6`;
+      $("progressFill").style.width = `${(cycle / 6) * 100}%`;
+      $("freeGiftBanner").classList.toggle("hidden", !isSixthReward);
+    }
+
+    function renderQR(id) {
+      $("qrContainer").innerHTML = "";
+      if (id) new QRCode($("qrContainer"), { text: getScanUrl(id), width: 168, height: 168 });
+    }
+
+    function renderHistoryModal(title, list) {
+      $("historyTitle").textContent = title;
+      $("historyList").innerHTML = !list.length
+        ? `<p>Aucune coupe enregistrée.</p>`
+        : list.map((v, idx) => `<div class="list-item">${idx === 0 ? '<span class="badge">Dernière</span> ' : ""}<strong>${v.visit_date || todayISO()}</strong> — ${v.style || "Coupe"} ${v.is_free ? '<strong class="status-ok">(Offerte)</strong>' : `(${v.price ?? 20} €)`}</div>`).join("");
+    }
+
+    function syncScreens() {
+      const hasClientCard = Boolean(activeClientId);
+      $("entryCard").classList.toggle("hidden", isMaster || hasClientCard);
+      $("clientCard").classList.toggle("hidden", isMaster || !hasClientCard);
+      $("masterCard").classList.toggle("hidden", !isMaster);
+      $("dockHomeBtn").classList.toggle("hidden", !hasClientCard && !isMaster);
+      $("dockScanBtn").classList.toggle("hidden", !isMaster);
+      $("dockClientsBtn").classList.toggle("hidden", !isMaster);
+      $("dockLoginBtn").classList.toggle("hidden", isMaster || !secretMasterTrigger);
+      $("clientsCountBadge").textContent = isMaster ? `${clientsCache.length} clients` : "Fidélité · 20 €";
+    }
+
+    async function addVisitForClient(clientId, styleText = null, noteText = null) {
+      if (!clientId) return { error: { message: "Client non sélectionné" } };
+      const { data: existing } = await sb.from("visits").select("id").eq("client_id", clientId);
+      const nextNum = (existing?.length || 0) + 1;
+      const isFree = nextNum % 6 === 0;
+      const { error } = await sb.from("visits").insert({
+        client_id: clientId, visit_date: todayISO(),
+        style: styleText || $("styleInput").value.trim() || "Coupe",
+        note: noteText || $("noteInput").value.trim() || null,
+        price: isFree ? 0 : 20, is_free: isFree
+      });
+      return { error, nextNum, isFree };
+    }
+
+    async function deleteClientById(targetId) {
+      if (!targetId) return;
+      const client = clientsCache.find(c => c.id === targetId);
+      if (!confirm(`Supprimer ${client ? `${client.first_name} (${targetId})` : targetId} ?`)) return;
+      const { error: vErr } = await sb.from("visits").delete().eq("client_id", targetId);
+      if (vErr) { $("masterMsg").textContent = vErr.message; return; }
+      const { error: cErr } = await sb.from("clients").delete().eq("id", targetId);
+      if (cErr) { $("masterMsg").textContent = cErr.message; return; }
+      if (activeClientId === targetId) activeClientId = null;
+      openMenuClientId = null;
+      await loadClients();
+      await loadActiveView();
+    }
+
+    function renderClientsModal() {
+      const q = ($("searchClientInput").value || "").trim().toLowerCase();
+      const filtered = clientsCache.filter(c => (c.first_name || "").toLowerCase().includes(q) || (c.id || "").toLowerCase().includes(q));
+      $("clientsModalList").innerHTML = !filtered.length
+        ? `<p style="padding:12px 0;">Aucun client.</p>`
+        : filtered.map(c => {
+            const count = visitCountsMap[c.id] || 0;
+            const cycle = count === 0 ? 0 : (count % 6 === 0 ? 6 : count % 6);
+            return `<div class="client-row"><div><div style="font-weight:600;">${c.first_name} ${c.id === activeClientId ? '<span class="badge">Sélectionné</span>' : ""}</div><div style="font-size:12px;color:var(--muted);">${c.id} · ${count} coupes (${cycle}/6)</div></div><button class="dots-btn" type="button" data-menu-toggle="${c.id}">⋮</button><div class="client-menu ${openMenuClientId === c.id ? "" : "hidden"}"><button type="button" data-select-client="${c.id}">Sélectionner</button><button type="button" data-history-client="${c.id}">Enregistrements</button><button type="button" class="danger-item" data-delete-client="${c.id}">Supprimer</button></div></div>`;
+          }).join("");
+
+      $("clientsModalList").querySelectorAll("[data-menu-toggle]").forEach(btn => btn.onclick = (e) => { e.stopPropagation(); const id = btn.dataset.menuToggle; openMenuClientId = openMenuClientId === id ? null : id; renderClientsModal(); });
+      $("clientsModalList").querySelectorAll("[data-select-client]").forEach(btn => btn.onclick = (e) => { e.stopPropagation(); activeClientId = btn.dataset.selectClient; $("clientSelect").value = activeClientId; openMenuClientId = null; $("clientsModal").classList.add("hidden"); syncScreens(); });
+      $("clientsModalList").querySelectorAll("[data-history-client]").forEach(btn => btn.onclick = async (e) => { e.stopPropagation(); const id = btn.dataset.historyClient; openMenuClientId = null; const { data: visits } = await sb.from("visits").select("*").eq("client_id", id).order("created_at", { ascending: false }); renderHistoryModal(`Enregistrements — ${id}`, visits || []); $("historyModal").classList.remove("hidden"); });
+      $("clientsModalList").querySelectorAll("[data-delete-client]").forEach(btn => btn.onclick = async (e) => { e.stopPropagation(); await deleteClientById(btn.dataset.deleteClient); });
+    }
+
+    document.addEventListener("click", () => { if (openMenuClientId !== null) { openMenuClientId = null; if (!$("clientsModal").classList.contains("hidden")) renderClientsModal(); } });
+
+    async function loadClients() {
+      if (!isMaster) { clientsCache = []; visitCountsMap = {}; return; }
+      const { data } = await sb.from("clients").select("*").order("created_at", { ascending: false });
+      clientsCache = data || [];
+      const { data: allVisits } = await sb.from("visits").select("client_id");
+      visitCountsMap = {};
+      (allVisits || []).forEach(v => { visitCountsMap[v.client_id] = (visitCountsMap[v.client_id] || 0) + 1; });
+      $("clientSelect").innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.first_name} (${c.id})</option>`).join("");
+      if (activeClientId && clientsCache.some(c => c.id === activeClientId)) $("clientSelect").value = activeClientId;
+      else if (clientsCache.length) { activeClientId = clientsCache[0].id; $("clientSelect").value = activeClientId; }
+      if (!$("clientsModal").classList.contains("hidden")) renderClientsModal();
+    }
+
+    async function loadActiveView() {
+      syncScreens();
+      if (isMaster || !activeClientId) return;
+      const { data, error } = await sb.rpc("get_client_card", { p_client_id: activeClientId });
+      if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; activeClientId = null; syncScreens(); return; }
+      currentVisitsCache = Array.isArray(data.visits) ? data.visits : [];
+      const age = localStorage.getItem(`atelier_age_${activeClientId}`);
+      $("clientTitle").textContent = data.client.first_name || activeClientId;
+      $("clientMetaStrip").innerHTML = [age ? `<span class="badge">${age} ans</span>` : "", `<span class="badge">Total : ${currentVisitsCache.length} coupes</span>`, `<span class="badge">Dernière : ${currentVisitsCache[0]?.visit_date || "—"}</span>`, `<span class="badge">20 €</span>`].filter(Boolean).join("");
+      renderStamps(currentVisitsCache.length); renderQR(activeClientId); renderCodeBox(activeClientId);
+    }
+
+    function stopScanner() {
+      scannerActive = false;
+      if (scannerRafId) cancelAnimationFrame(scannerRafId);
+      scannerStream?.getTracks().forEach(t => t.stop());
+      scannerStream = null;
+      $("scannerModal").classList.add("hidden");
+    }
+
+    async function startScanner() {
+      if (!isMaster) return;
+      $("scannerModal").classList.remove("hidden");
+      detectorInstance = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+      try {
+        scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        const video = $("scannerVideo"), canvas = $("scannerCanvas");
+        video.srcObject = scannerStream; await video.play();
+        scannerActive = true;
+        const loop = async () => {
+          if (!scannerActive) return;
+          try {
+            let raw = null;
+            if (detectorInstance) { const codes = await detectorInstance.detect(video); if (codes.length) raw = codes[0].rawValue; }
+            if (!raw && window.jsQR && video.videoWidth) {
+              canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              raw = window.jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data || null;
+            }
+            const clientId = raw ? (new URL(raw).searchParams.get("scan") || raw.trim()) : null;
+            const now = Date.now();
+            if (clientId && (clientId !== lastScanKey || now - lastScanAt > 5000)) {
+              lastScanKey = clientId; lastScanAt = now; activeClientId = clientId;
+              const res = await addVisitForClient(clientId, $("scanStyleSelect").value, "Scan QR");
+              if (!res.error) {
+                $("scannerStatus").innerHTML = `<span class="status-ok">+1 Coupe #${res.nextNum} enregistrée.</span>`;
+                await loadClients(); setTimeout(stopScanner, 900); return;
+              }
+            }
+          } catch (_) {}
+          scannerRafId = requestAnimationFrame(loop);
+        };
+        scannerRafId = requestAnimationFrame(loop);
+      } catch (err) { $("scannerStatus").textContent = `Caméra indisponible : ${err.message || err}`; }
+    }
+
+    async function refreshAuth() {
+      const { data: { session } } = await sb.auth.getSession();
+      isMaster = Boolean(session);
+      $("authBadge").textContent = isMaster ? "Coiffeur" : "Client";
+      $("loginCard").classList.add("hidden");
+      if (!isMaster) stopScanner();
+      await loadClients(); await loadActiveView();
+    }
+
+    $("brandHomeBtn").onclick = () => { if (isMaster) return; tapCount++; clearTimeout(tapTimer); tapTimer = setTimeout(() => tapCount = 0, 500); if (tapCount >= 2) { tapCount = 0; $("loginCard").classList.toggle("hidden"); } };
+    $("dockLoginBtn").onclick = () => $("loginCard").classList.toggle("hidden");
+    $("dockHomeBtn").onclick = () => { activeClientId = null; history.replaceState(null, "", location.pathname); $("clientsModal").classList.add("hidden"); $("historyModal").classList.add("hidden"); syncScreens(); };
+    $("dockScanBtn").onclick = startScanner; $("openScannerBtn").onclick = startScanner; $("closeScannerBtn").onclick = stopScanner;
+    $("dockClientsBtn").onclick = async () => { await loadClients(); $("searchClientInput").value = ""; renderClientsModal(); $("clientsModal").classList.remove("hidden"); };
+    $("openClientsModalBtn").onclick = $("dockClientsBtn").onclick;
+    $("closeClientsModalBtn").onclick = () => { openMenuClientId = null; $("clientsModal").classList.add("hidden"); };
+    $("searchClientInput").oninput = renderClientsModal;
+    $("deleteClientBtn").onclick = () => deleteClientById($("clientSelect").value || activeClientId);
+    $("copyLinkBtn").onclick = async () => { if (!activeClientId) return; await navigator.clipboard.writeText(getScanUrl(activeClientId)); $("copyLinkBtn").textContent = "Copié"; setTimeout(() => $("copyLinkBtn").textContent = "Copier le lien", 1500); };
+    $("tabOpenBtn").onclick = () => { $("openForm").classList.remove("hidden"); $("createForm").classList.add("hidden"); $("tabOpenBtn").classList.remove("ghost"); $("tabCreateBtn").classList.add("ghost"); };
+    $("tabCreateBtn").onclick = () => { $("createForm").classList.remove("hidden"); $("openForm").classList.add("hidden"); $("tabCreateBtn").classList.remove("ghost"); $("tabOpenBtn").classList.add("ghost"); };
+    $("openCardBtn").onclick = async () => { const name = $("openName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), pin = $("openPin").value.trim(), age = $("openAge").value.trim(); const candidate = name ? `${name}_${pin}` : pin; const { data, error } = await sb.rpc("get_client_card", { p_client_id: candidate }); if (error || !data?.client) { $("entryMsg").textContent = "Carte introuvable."; return; } activeClientId = candidate; if (age) localStorage.setItem(`atelier_age_${candidate}`, age); await loadActiveView(); };
+    $("createCardBtn").onclick = async () => { const firstName = $("regName").value.trim(), age = $("regAge").value.trim(), pin = $("regPin").value.trim(); const { data, error } = await sb.rpc("register_client_card", { p_first_name: firstName, p_age: age ? Number(age) : null, p_pin: pin }); if (error || !data?.ok) { $("entryMsg").textContent = data?.error || error?.message || "Erreur."; return; } activeClientId = data.id; if (age) localStorage.setItem(`atelier_age_${data.id}`, age); await loadActiveView(); };
+    $("openHistoryBtn").onclick = () => { renderHistoryModal(`Enregistrements — ${$("clientTitle").textContent}`, currentVisitsCache); $("historyModal").classList.remove("hidden"); };
+    $("openSelectedHistoryBtn").onclick = async () => { const id = $("clientSelect").value || activeClientId; const { data: visits } = await sb.from("visits").select("*").eq("client_id", id).order("created_at", { ascending: false }); renderHistoryModal(`Enregistrements — ${id}`, visits || []); $("historyModal").classList.remove("hidden"); };
+    $("closeHistoryModalBtn").onclick = () => $("historyModal").classList.add("hidden");
+    $("loginBtn").onclick = async () => { const { error } = await sb.auth.signInWithPassword({ email: $("emailInput").value.trim(), password: $("passInput").value }); $("loginMsg").textContent = error ? error.message : "Connecté."; if (!error) await refreshAuth(); };
+    $("logoutBtn").onclick = async () => { await sb.auth.signOut(); activeClientId = null; await refreshAuth(); };
+    $("clientSelect").onchange = (e) => { activeClientId = e.target.value; };
+    $("addClientBtn").onclick = async () => { const rawId = $("newClientId").value.trim().toLowerCase().replace(/\s+/g, "_"), first_name = $("newClientName").value.trim(), id = rawId || `${first_name.toLowerCase().replace(/\s+/g, "_")}_${Math.floor(1000 + Math.random() * 9000)}`; if (!first_name) return; const { error } = await sb.from("clients").insert({ id, first_name }); $("masterMsg").textContent = error ? error.message : `Ajouté : ${id}`; if (!error) { activeClientId = id; $("newClientId").value = ""; $("newClientName").value = ""; await loadClients(); } };
+    $("addVisitBtn").onclick = async () => { const id = $("clientSelect").value || activeClientId; const res = await addVisitForClient(id); $("masterMsg").textContent = res.error ? res.error.message : (res.isFree ? `Coupe #${res.nextNum} OFFERTE !` : `Coupe #${res.nextNum} (20 €)`); if (!res.error) { $("styleInput").value = ""; $("noteInput").value = ""; await loadClients(); } };
+    refreshAuth();
+  </script>
+</body>
+</html>
