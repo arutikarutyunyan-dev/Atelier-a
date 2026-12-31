@@ -1,0 +1,169 @@
+alter table public.clients
+  add column if not exists first_name text,
+  add column if not exists name text,
+  add column if not exists requested_cut_at timestamptz,
+  add column if not exists requested_slot_note text,
+  add column if not exists visits_count int not null default 0,
+  add column if not exists last_cut_at timestamptz,
+  add column if not exists last_style text,
+  add column if not exists personal_qr_token text unique;
+
+-- 1. Запись / обновление встречи клиентом (теперь с именем)
+create or replace function public.set_my_requested_cut(
+  p_requested_cut_at timestamptz,
+  p_note text default null,
+  p_first_name text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_name text;
+  v_token text;
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  select email into v_email from auth.users where id = auth.uid();
+  v_name := coalesce(
+    nullif(trim(p_first_name), ''),
+    nullif(split_part(coalesce(v_email, ''), '@', 1), ''),
+    'Client'
+  );
+  v_token := substr(md5(random()::text || clock_timestamp()::text || auth.uid()::text), 1, 24);
+
+  insert into public.clients (
+    owner_user_id,
+    email,
+    first_name,
+    name,
+    personal_qr_token,
+    requested_cut_at,
+    requested_slot_note
+  )
+  values (
+    auth.uid(),
+    v_email,
+    v_name,
+    v_name,
+    v_token,
+    p_requested_cut_at,
+    p_note
+  )
+  on conflict (owner_user_id) do update
+  set
+    email = coalesce(public.clients.email, excluded.email),
+    first_name = coalesce(nullif(trim(p_first_name), ''), public.clients.first_name, excluded.first_name),
+    name = coalesce(nullif(trim(p_first_name), ''), public.clients.name, excluded.name),
+    personal_qr_token = coalesce(public.clients.personal_qr_token, excluded.personal_qr_token),
+    requested_cut_at = excluded.requested_cut_at,
+    requested_slot_note = excluded.requested_slot_note;
+end;
+$$;
+
+-- 2. Удаление / отмена своей встречи клиентом
+create or replace function public.clear_my_requested_cut()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  update public.clients
+  set
+    requested_cut_at = null,
+    requested_slot_note = null
+  where owner_user_id = auth.uid();
+end;
+$$;
+
+-- 3. Начисление штампа по QR для мастера (проверяет роль master в app_metadata)
+create or replace function public.add_stamp_by_qr(
+  p_qr_token text,
+  p_style text default 'Dégradé'
+)
+returns table (
+  client_id uuid,
+  client_name text,
+  visits_count int,
+  cycle_count int
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_row public.clients%rowtype;
+begin
+  v_role := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '');
+  if v_role <> 'master' then
+    raise exception 'Forbidden: master role required';
+  end if;
+
+  update public.clients c
+  set
+    visits_count = coalesce(c.visits_count, 0) + 1,
+    last_cut_at = now(),
+    last_style = coalesce(nullif(trim(p_style), ''), c.last_style, 'Dégradé'),
+    requested_cut_at = null,
+    requested_slot_note = null
+  where c.personal_qr_token = trim(p_qr_token)
+  returning * into v_row;
+
+  if not found then
+    raise exception 'QR introuvable';
+  end if;
+
+  return query
+    select v_row.id, coalesce(v_row.first_name, v_row.name, 'Client'), v_row.visits_count, (v_row.visits_count % 6);
+end;
+$$;
+
+-- 4. Управление встречами в кабинете мастера (перенос / удаление)
+create or replace function public.master_manage_cut(
+  p_client_id uuid,
+  p_action text, -- 'reschedule' | 'delete'
+  p_new_cut_at timestamptz default null,
+  p_new_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+begin
+  v_role := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '');
+  if v_role <> 'master' then
+    raise exception 'Forbidden: master role required';
+  end if;
+
+  if p_action = 'delete' then
+    update public.clients
+    set requested_cut_at = null, requested_slot_note = null
+    where id = p_client_id;
+  elsif p_action = 'reschedule' then
+    update public.clients
+    set
+      requested_cut_at = coalesce(p_new_cut_at, requested_cut_at),
+      requested_slot_note = coalesce(p_new_note, requested_slot_note)
+    where id = p_client_id;
+  end if;
+end;
+$$;
+
+grant execute on function public.set_my_requested_cut(timestamptz, text, text) to authenticated;
+grant execute on function public.clear_my_requested_cut() to authenticated;
+grant execute on function public.add_stamp_by_qr(text, text) to authenticated;
+grant execute on function public.master_manage_cut(uuid, text, timestamptz, text) to authenticated;
+notify pgrst, 'reload schema';
