@@ -1,169 +1,459 @@
-alter table public.clients
-  add column if not exists first_name text,
-  add column if not exists name text,
-  add column if not exists requested_cut_at timestamptz,
-  add column if not exists requested_slot_note text,
-  add column if not exists visits_count int not null default 0,
-  add column if not exists last_cut_at timestamptz,
-  add column if not exists last_style text,
-  add column if not exists personal_qr_token text unique;
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Atelier A — V3</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f0a1f;
+      --card: #1a1233;
+      --card-2: #241947;
+      --accent: #7c5cff;
+      --accent-2: #9b82ff;
+      --text: #f4f1ff;
+      --muted: #b6add9;
+      --ok: #2ecc71;
+      --err: #ff5c77;
+      --border: rgba(255,255,255,.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #27184f 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1 1 180px; }
+    h1, h2, h3 { margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    input, select, button {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 15px;
+    }
+    button {
+      background: var(--accent);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-2); }
+    button.secondary { background: var(--card-2); border: 1px solid var(--border); }
+    button.danger { background: #6b1d35; }
+    button.small { padding: 8px 10px; font-size: 13px; width: auto; }
+    .msg-ok { color: var(--ok); margin-top: 8px; font-size: 14px; }
+    .msg-err { color: var(--err); margin-top: 8px; font-size: 14px; }
+    .hidden { display: none; }
+    .qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: #fff; color: #111; border-radius: 14px; width: fit-content; margin: 0 auto 12px; }
+    .client-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(124,92,255,.25);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+    video { width: 100%; max-height: 280px; border-radius: 12px; background: #000; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card row" style="align-items:center;">
+    <div>
+      <h1>Atelier A <span class="badge" id="roleBadge">Invité</span></h1>
+      <div class="muted" id="userEmail">Non connecté</div>
+    </div>
+    <div style="flex:0 0 auto; display:flex; gap:8px;">
+      <button class="secondary small hidden" id="btnSwitchView">Espace Coiffeur</button>
+      <button class="secondary small hidden" id="btnLogout">Déconnexion</button>
+    </div>
+  </div>
 
--- 1. Запись / обновление встречи клиентом (теперь с именем)
-create or replace function public.set_my_requested_cut(
-  p_requested_cut_at timestamptz,
-  p_note text default null,
-  p_first_name text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_email text;
-  v_name text;
-  v_token text;
-begin
-  if auth.uid() is null then
-    raise exception 'Not authenticated';
-  end if;
+  <!-- AUTH -->
+  <div class="card" id="authCard">
+    <h2>Connexion</h2>
+    <div class="row">
+      <input type="email" id="authEmail" placeholder="Email" />
+      <input type="password" id="authPass" placeholder="Mot de passe" />
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button id="btnLogin">Se connecter</button>
+      <button class="secondary" id="btnSignup">Créer un compte</button>
+    </div>
+    <div id="authMsg"></div>
+  </div>
 
-  select email into v_email from auth.users where id = auth.uid();
-  v_name := coalesce(
-    nullif(trim(p_first_name), ''),
-    nullif(split_part(coalesce(v_email, ''), '@', 1), ''),
-    'Client'
-  );
-  v_token := substr(md5(random()::text || clock_timestamp()::text || auth.uid()::text), 1, 24);
+  <!-- CLIENT VIEW -->
+  <div class="card hidden" id="clientCard">
+    <h2>Ma carte fidélité</h2>
+    <div class="qr-box">
+      <canvas id="qrCanvas"></canvas>
+      <div id="qrTokenText" style="font-size:12px; font-family:monospace;">Carte en préparation...</div>
+    </div>
+    <div class="row" style="margin-bottom:12px;">
+      <div class="client-item">
+        <div class="muted">Tampons</div>
+        <div id="clientVisits">0 / 6</div>
+      </div>
+      <div class="client-item">
+        <div class="muted">Dernière coupe</div>
+        <div id="clientLastCut">—</div>
+      </div>
+    </div>
 
-  insert into public.clients (
-    owner_user_id,
-    email,
-    first_name,
-    name,
-    personal_qr_token,
-    requested_cut_at,
-    requested_slot_note
-  )
-  values (
-    auth.uid(),
-    v_email,
-    v_name,
-    v_name,
-    v_token,
-    p_requested_cut_at,
-    p_note
-  )
-  on conflict (owner_user_id) do update
-  set
-    email = coalesce(public.clients.email, excluded.email),
-    first_name = coalesce(nullif(trim(p_first_name), ''), public.clients.first_name, excluded.first_name),
-    name = coalesce(nullif(trim(p_first_name), ''), public.clients.name, excluded.name),
-    personal_qr_token = coalesce(public.clients.personal_qr_token, excluded.personal_qr_token),
-    requested_cut_at = excluded.requested_cut_at,
-    requested_slot_note = excluded.requested_slot_note;
-end;
-$$;
+    <h3>Prendre / modifier un RDV</h3>
+    <div class="row" style="margin-bottom:10px;">
+      <input type="text" id="clientFirstName" placeholder="Prénom / Nom" />
+      <input type="datetime-local" id="clientDate" />
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <input type="text" id="clientNote" placeholder="Style / note (ex: Dégradé)" />
+    </div>
+    <div class="row">
+      <button id="btnSaveRdv">Enregistrer la demande</button>
+      <button class="danger" id="btnClearRdv">Annuler le RDV</button>
+    </div>
+    <div id="clientMsg"></div>
+  </div>
 
--- 2. Удаление / отмена своей встречи клиентом
-create or replace function public.clear_my_requested_cut()
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if auth.uid() is null then
-    raise exception 'Not authenticated';
-  end if;
+  <!-- MASTER VIEW -->
+  <div class="card hidden" id="masterCard">
+    <div class="row" style="margin-bottom:10px;">
+      <h2>Espace Coiffeur</h2>
+      <div style="flex:0 0 auto; display:flex; gap:8px;">
+        <button class="small" id="btnOpenScanner">Scanner QR</button>
+        <button class="secondary small" id="btnRefreshClients">Actualiser</button>
+      </div>
+    </div>
 
-  update public.clients
-  set
-    requested_cut_at = null,
-    requested_slot_note = null
-  where owner_user_id = auth.uid();
-end;
-$$;
+    <div class="card hidden" id="scannerBox" style="background:var(--card-2);">
+      <h3>Scanner QR client</h3>
+      <video id="qrVideo" playsinline muted></video>
+      <div class="row" style="margin-top:8px;">
+        <input type="text" id="manualQrToken" placeholder="Ou coller le token QR manuellement" />
+        <input type="text" id="scanStyle" placeholder="Style (ex: Dégradé)" value="Dégradé" />
+        <button class="small" id="btnSubmitToken">Valider +1</button>
+        <button class="secondary small" id="btnStopScanner">Fermer</button>
+      </div>
+      <div id="scannerMsg"></div>
+    </div>
 
--- 3. Начисление штампа по QR для мастера (проверяет роль master в app_metadata)
-create or replace function public.add_stamp_by_qr(
-  p_qr_token text,
-  p_style text default 'Dégradé'
-)
-returns table (
-  client_id uuid,
-  client_name text,
-  visits_count int,
-  cycle_count int
-)
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_role text;
-  v_row public.clients%rowtype;
-begin
-  v_role := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '');
-  if v_role <> 'master' then
-    raise exception 'Forbidden: master role required';
-  end if;
+    <div class="row" style="margin-bottom:12px;">
+      <input type="text" id="searchInput" placeholder="Recherche nom / email / style..." />
+      <input type="text" id="defaultStyle" placeholder="Style par défaut (+1 coupe)" value="Dégradé" />
+    </div>
 
-  update public.clients c
-  set
-    visits_count = coalesce(c.visits_count, 0) + 1,
-    last_cut_at = now(),
-    last_style = coalesce(nullif(trim(p_style), ''), c.last_style, 'Dégradé'),
-    requested_cut_at = null,
-    requested_slot_note = null
-  where c.personal_qr_token = trim(p_qr_token)
-  returning * into v_row;
+    <div id="clientsList"></div>
+    <div id="masterMsg"></div>
+  </div>
+</div>
 
-  if not found then
-    raise exception 'QR introuvable';
-  end if;
+<script>
+  const SUPABASE_URL = "https://mnfoxykyrzxtsjskmrbb.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1uZm94eWt5cnp4dHNqc2ttcmJiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwNDY5MjEsImV4cCI6MjA4NjYyMjkyMX0.R84O5r7R6yQ-4e8y8m1n1x8Q9p7K2mL3n4o5p6q7r8s";
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  return query
-    select v_row.id, coalesce(v_row.first_name, v_row.name, 'Client'), v_row.visits_count, (v_row.visits_count % 6);
-end;
-$$;
+  let currentUser = null;
+  let isMaster = false;
+  let masterMode = false;
+  let allClients = [];
+  let scanStream = null;
+  let scanTimer = null;
 
--- 4. Управление встречами в кабинете мастера (перенос / удаление)
-create or replace function public.master_manage_cut(
-  p_client_id uuid,
-  p_action text, -- 'reschedule' | 'delete'
-  p_new_cut_at timestamptz default null,
-  p_new_note text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_role text;
-begin
-  v_role := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '');
-  if v_role <> 'master' then
-    raise exception 'Forbidden: master role required';
-  end if;
+  const $ = (id) => document.getElementById(id);
+  const setMsg = (el, text, ok = false) => {
+    el.className = ok ? "msg-ok" : "msg-err";
+    el.textContent = text || "";
+  };
 
-  if p_action = 'delete' then
-    update public.clients
-    set requested_cut_at = null, requested_slot_note = null
-    where id = p_client_id;
-  elsif p_action = 'reschedule' then
-    update public.clients
-    set
-      requested_cut_at = coalesce(p_new_cut_at, requested_cut_at),
-      requested_slot_note = coalesce(p_new_note, requested_slot_note)
-    where id = p_client_id;
-  end if;
-end;
-$$;
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("fr-FR");
+  }
 
-grant execute on function public.set_my_requested_cut(timestamptz, text, text) to authenticated;
-grant execute on function public.clear_my_requested_cut() to authenticated;
-grant execute on function public.add_stamp_by_qr(text, text) to authenticated;
-grant execute on function public.master_manage_cut(uuid, text, timestamptz, text) to authenticated;
-notify pgrst, 'reload schema';
+  function toLocalInput(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+
+  async function refreshSession() {
+    const { data: { session } } = await sb.auth.getSession();
+    currentUser = session?.user || null;
+    isMaster = (currentUser?.app_metadata?.role === "master");
+
+    $("userEmail").textContent = currentUser ? currentUser.email : "Non connecté";
+    $("roleBadge").textContent = !currentUser ? "Invité" : (isMaster ? "Coiffeur" : "Client");
+    $("btnLogout").classList.toggle("hidden", !currentUser);
+    $("btnSwitchView").classList.toggle("hidden", !isMaster);
+    $("authCard").classList.toggle("hidden", !!currentUser);
+
+    if (!currentUser) {
+      $("clientCard").classList.add("hidden");
+      $("masterCard").classList.add("hidden");
+      return;
+    }
+
+    if (isMaster && masterMode) {
+      $("clientCard").classList.add("hidden");
+      $("masterCard").classList.remove("hidden");
+      $("btnSwitchView").textContent = "Vue Client";
+      await loadClientsMaster();
+    } else {
+      $("masterCard").classList.add("hidden");
+      $("clientCard").classList.remove("hidden");
+      $("btnSwitchView").textContent = "Espace Coiffeur";
+      await loadMyClient();
+    }
+  }
+
+  async function loadMyClient() {
+    const { data, error } = await sb
+      .from("clients")
+      .select("*")
+      .eq("owner_user_id", currentUser.id)
+      .maybeSingle();
+
+    if (error) {
+      setMsg($("clientMsg"), error.message, false);
+      return;
+    }
+
+    const visits = data?.visits_count || 0;
+    $("clientVisits").textContent = `${visits % 6} / 6 (total ${visits})`;
+    $("clientLastCut").textContent = data?.last_cut_at ? `${fmtDate(data.last_cut_at)} • ${data.last_style || ""}` : "—";
+    $("clientFirstName").value = data?.first_name || data?.name || "";
+    $("clientDate").value = toLocalInput(data?.requested_cut_at);
+    $("clientNote").value = data?.requested_slot_note || "";
+
+    const token = data?.personal_qr_token || "";
+    $("qrTokenText").textContent = token || "Carte en préparation...";
+    if (token && window.QRCode) {
+      await QRCode.toCanvas($("qrCanvas"), token, { width: 170 });
+    }
+  }
+
+  async function loadClientsMaster() {
+    const { data, error } = await sb
+      .from("clients")
+      .select("*")
+      .order("requested_cut_at", { ascending: true, nullsFirst: false });
+
+    if (error) {
+      setMsg($("masterMsg"), error.message, false);
+      return;
+    }
+    allClients = data || [];
+    renderClientsMaster();
+  }
+
+  function renderClientsMaster() {
+    const q = ($("searchInput").value || "").trim().toLowerCase();
+    const list = allClients.filter((c) => {
+      const hay = `${c.first_name || ""} ${c.name || ""} ${c.email || ""} ${c.last_style || ""} ${c.requested_slot_note || ""}`.toLowerCase();
+      return !q || hay.includes(q);
+    });
+
+    $("clientsList").innerHTML = list.map((c) => {
+      const displayName = c.first_name || c.name || c.email || "Client";
+      const visits = c.visits_count || 0;
+      return `
+        <div class="client-item" data-id="${c.id}">
+          <div class="row" style="align-items:center;">
+            <div>
+              <strong>${displayName}</strong>
+              <span class="badge">${visits % 6}/6</span>
+              <div class="muted">${c.email || ""}</div>
+            </div>
+            <div style="flex:0 0 auto; display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="small" onclick="addStampDirect('${c.personal_qr_token || ""}')">+1 coupe</button>
+              <button class="secondary small" onclick="toggleReschedule('${c.id}')">Modifier RDV</button>
+              <button class="danger small" onclick="deleteRdvMaster('${c.id}')">Effacer RDV</button>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:6px;">
+            Dernière coupe: ${fmtDate(c.last_cut_at)} (${c.last_style || "—"})<br/>
+            Demande RDV: <strong>${fmtDate(c.requested_cut_at)}</strong> ${c.requested_slot_note ? "• " + c.requested_slot_note : ""}
+          </div>
+          <div class="row hidden" id="resch-${c.id}" style="margin-top:8px;">
+            <input type="datetime-local" id="resch-dt-${c.id}" value="${toLocalInput(c.requested_cut_at)}" />
+            <input type="text" id="resch-note-${c.id}" value="${c.requested_slot_note || ""}" placeholder="Note" />
+            <button class="small" onclick="saveReschedule('${c.id}')">OK</button>
+          </div>
+        </div>
+      `;
+    }).join("") || `<div class="muted">Aucun client</div>`;
+  }
+
+  window.toggleReschedule = (id) => {
+    $("resch-" + id)?.classList.toggle("hidden");
+  };
+
+  window.saveReschedule = async (id) => {
+    const dtVal = $("resch-dt-" + id).value;
+    const noteVal = $("resch-note-" + id).value;
+    const iso = dtVal ? new Date(dtVal).toISOString() : null;
+    const { error } = await sb.rpc("master_manage_cut", {
+      p_client_id: id,
+      p_action: "reschedule",
+      p_new_cut_at: iso,
+      p_new_note: noteVal
+    });
+    if (error) return setMsg($("masterMsg"), error.message, false);
+    setMsg($("masterMsg"), "RDV mis à jour", true);
+    await loadClientsMaster();
+  };
+
+  window.deleteRdvMaster = async (id) => {
+    const { error } = await sb.rpc("master_manage_cut", {
+      p_client_id: id,
+      p_action: "delete"
+    });
+    if (error) return setMsg($("masterMsg"), error.message, false);
+    setMsg($("masterMsg"), "RDV supprimé", true);
+    await loadClientsMaster();
+  };
+
+  async function applyStampByToken(token) {
+    const clean = (token || "").trim();
+    if (!clean) return setMsg($("scannerMsg"), "Token QR vide", false);
+    const style = ($("scanStyle").value || $("defaultStyle").value || "Dégradé").trim();
+    const { data, error } = await sb.rpc("add_stamp_by_qr", {
+      p_qr_token: clean,
+      p_style: style
+    });
+    if (error) return setMsg($("scannerMsg"), error.message, false);
+    const row = Array.isArray(data) ? data[0] : data;
+    setMsg($("scannerMsg"), `Tampon ajouté: ${row?.client_name || "Client"} (${row?.cycle_count ?? "?"}/6)`, true);
+    stopScanner();
+    await loadClientsMaster();
+  }
+  window.addStampDirect = applyStampByToken;
+
+  async function startScanner() {
+    $("scannerBox").classList.remove("hidden");
+    setMsg($("scannerMsg"), "", true);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMsg($("scannerMsg"), "Caméra indisponible, utilisez le champ manuel.", false);
+      return;
+    }
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      const video = $("qrVideo");
+      video.srcObject = scanStream;
+      await video.play();
+
+      if ("BarcodeDetector" in window) {
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        scanTimer = setInterval(async () => {
+          try {
+            const codes = await detector.detect(video);
+            if (codes?.length && codes[0].rawValue) {
+              await applyStampByToken(codes[0].rawValue);
+            }
+          } catch (_) {}
+        }, 500);
+      } else {
+        setMsg($("scannerMsg"), "BarcodeDetector non supporté sur ce navigateur: collez le token.", false);
+      }
+    } catch (e) {
+      setMsg($("scannerMsg"), e.message || "Erreur caméra", false);
+    }
+  }
+
+  function stopScanner() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (scanStream) { scanStream.getTracks().forEach((t) => t.stop()); scanStream = null; }
+    $("scannerBox").classList.add("hidden");
+  }
+
+  $("btnLogin").onclick = async () => {
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("authEmail").value.trim(),
+      password: $("authPass").value
+    });
+    if (error) return setMsg($("authMsg"), error.message, false);
+    setMsg($("authMsg"), "", true);
+    await refreshSession();
+  };
+
+  $("btnSignup").onclick = async () => {
+    const { error } = await sb.auth.signUp({
+      email: $("authEmail").value.trim(),
+      password: $("authPass").value
+    });
+    if (error) return setMsg($("authMsg"), error.message, false);
+    setMsg($("authMsg"), "Compte créé. Vérifiez vos emails si confirmation activée.", true);
+  };
+
+  $("btnLogout").onclick = async () => {
+    stopScanner();
+    masterMode = false;
+    await sb.auth.signOut();
+    await refreshSession();
+  };
+
+  $("btnSwitchView").onclick = async () => {
+    masterMode = !masterMode;
+    await refreshSession();
+  };
+
+  $("btnSaveRdv").onclick = async () => {
+    const dtVal = $("clientDate").value;
+    if (!dtVal) return setMsg($("clientMsg"), "Choisissez une date et heure.", false);
+    const { error } = await sb.rpc("set_my_requested_cut", {
+      p_requested_cut_at: new Date(dtVal).toISOString(),
+      p_note: $("clientNote").value.trim() || null,
+      p_first_name: $("clientFirstName").value.trim() || null
+    });
+    if (error) return setMsg($("clientMsg"), error.message, false);
+    setMsg($("clientMsg"), "Demande enregistrée", true);
+    await loadMyClient();
+  };
+
+  $("btnClearRdv").onclick = async () => {
+    const { error } = await sb.rpc("clear_my_requested_cut");
+    if (error) return setMsg($("clientMsg"), error.message, false);
+    setMsg($("clientMsg"), "RDV annulé", true);
+    await loadMyClient();
+  };
+
+  $("btnOpenScanner").onclick = startScanner;
+  $("btnStopScanner").onclick = stopScanner;
+  $("btnSubmitToken").onclick = () => applyStampByToken($("manualQrToken").value);
+  $("btnRefreshClients").onclick = loadClientsMaster;
+  $("searchInput").oninput = renderClientsMaster;
+
+  sb.auth.onAuthStateChange(() => refreshSession());
+  refreshSession();
+</script>
+</body>
+</html>
