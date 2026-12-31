@@ -8,53 +8,27 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #0f0a1f;
-      --card: #1a1233;
-      --card-2: #241947;
-      --accent: #7c5cff;
-      --accent-2: #9b82ff;
-      --text: #f4f1ff;
-      --muted: #b6add9;
-      --ok: #2ecc71;
-      --err: #ff5c77;
-      --border: rgba(255,255,255,.12);
+      --bg: #0f0a1f; --card: #1a1233; --card-2: #241947;
+      --accent: #7c5cff; --accent-2: #9b82ff; --text: #f4f1ff;
+      --muted: #b6add9; --ok: #2ecc71; --err: #ff5c77; --border: rgba(255,255,255,.12);
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at top, #27184f 0%, var(--bg) 60%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 16px;
+      color: var(--text); min-height: 100vh; padding: 16px;
     }
     .wrap { max-width: 780px; margin: 0 auto; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .row > * { flex: 1 1 180px; }
     h1, h2, h3 { margin: 0 0 10px; }
     .muted { color: var(--muted); font-size: 13px; }
-    input, select, button {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-size: 15px;
+    input, button {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 15px;
     }
-    button {
-      background: var(--accent);
-      border: none;
-      font-weight: 600;
-      cursor: pointer;
-    }
+    button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; }
     button:hover { background: var(--accent-2); }
     button.secondary { background: var(--card-2); border: 1px solid var(--border); }
     button.danger { background: #6b1d35; }
@@ -62,22 +36,12 @@
     .msg-ok { color: var(--ok); margin-top: 8px; font-size: 14px; }
     .msg-err { color: var(--err); margin-top: 8px; font-size: 14px; }
     .hidden { display: none; }
-    .qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; background: #fff; color: #111; border-radius: 14px; width: fit-content; margin: 0 auto 12px; }
-    .client-item {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 10px;
+    .qr-box {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 12px; background: #fff; color: #111; border-radius: 14px; width: fit-content; margin: 0 auto 12px;
     }
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(124,92,255,.25);
-      font-size: 12px;
-      margin-left: 6px;
-    }
+    .client-item { background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; background: rgba(124,92,255,.25); font-size: 12px; margin-left: 6px; }
     video { width: 100%; max-height: 280px; border-radius: 12px; background: #000; }
   </style>
 </head>
@@ -94,7 +58,6 @@
     </div>
   </div>
 
-  <!-- AUTH -->
   <div class="card" id="authCard">
     <h2>Connexion</h2>
     <div class="row">
@@ -108,24 +71,16 @@
     <div id="authMsg"></div>
   </div>
 
-  <!-- CLIENT VIEW -->
   <div class="card hidden" id="clientCard">
     <h2>Ma carte fidélité</h2>
     <div class="qr-box">
-      <canvas id="qrCanvas"></canvas>
+      <canvas id="qrCanvas" width="170" height="170"></canvas>
       <div id="qrTokenText" style="font-size:12px; font-family:monospace;">Carte en préparation...</div>
     </div>
     <div class="row" style="margin-bottom:12px;">
-      <div class="client-item">
-        <div class="muted">Tampons</div>
-        <div id="clientVisits">0 / 6</div>
-      </div>
-      <div class="client-item">
-        <div class="muted">Dernière coupe</div>
-        <div id="clientLastCut">—</div>
-      </div>
+      <div class="client-item"><div class="muted">Tampons</div><div id="clientVisits">0 / 6</div></div>
+      <div class="client-item"><div class="muted">Dernière coupe</div><div id="clientLastCut">—</div></div>
     </div>
-
     <h3>Prendre / modifier un RDV</h3>
     <div class="row" style="margin-bottom:10px;">
       <input type="text" id="clientFirstName" placeholder="Prénom / Nom" />
@@ -141,12 +96,12 @@
     <div id="clientMsg"></div>
   </div>
 
-  <!-- MASTER VIEW -->
   <div class="card hidden" id="masterCard">
     <div class="row" style="margin-bottom:10px;">
       <h2>Espace Coiffeur</h2>
-      <div style="flex:0 0 auto; display:flex; gap:8px;">
+      <div style="flex:0 0 auto; display:flex; gap:8px; flex-wrap:wrap;">
         <button class="small" id="btnOpenScanner">Scanner QR</button>
+        <button class="secondary small" id="btnToggleArchived">Archives</button>
         <button class="secondary small" id="btnRefreshClients">Actualiser</button>
       </div>
     </div>
@@ -155,8 +110,8 @@
       <h3>Scanner QR client</h3>
       <video id="qrVideo" playsinline muted></video>
       <div class="row" style="margin-top:8px;">
-        <input type="text" id="manualQrToken" placeholder="Ou coller le token QR manuellement" />
-        <input type="text" id="scanStyle" placeholder="Style (ex: Dégradé)" value="Dégradé" />
+        <input type="text" id="manualQrToken" placeholder="Token QR manuel" />
+        <input type="text" id="scanStyle" placeholder="Style" value="Dégradé" />
         <button class="small" id="btnSubmitToken">Valider +1</button>
         <button class="secondary small" id="btnStopScanner">Fermer</button>
       </div>
@@ -178,37 +133,35 @@
   const SUPABASE_ANON_KEY = "sb_publishable_hcAiMUlMtK0up6HArH4cfg_PTwkcFLN";
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  let currentUser = null;
-  let isMaster = false;
-  let masterMode = false;
-  let allClients = [];
-  let scanStream = null;
-  let scanTimer = null;
+  let currentUser = null, isMaster = false, masterMode = false, userSelectedClientView = false;
+  let showArchived = false, allClients = [], scanStream = null, scanTimer = null;
 
   const $ = (id) => document.getElementById(id);
-  const setMsg = (el, text, ok = false) => {
-    el.className = ok ? "msg-ok" : "msg-err";
-    el.textContent = text || "";
-  };
-
-  function fmtDate(iso) {
-    if (!iso) return "—";
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("fr-FR");
-  }
-
-  function toLocalInput(iso) {
+  const setMsg = (el, text, ok = false) => { el.className = ok ? "msg-ok" : "msg-err"; el.textContent = text || ""; };
+  const fmtDate = (iso) => !iso ? "—" : (Number.isNaN(new Date(iso).getTime()) ? iso : new Date(iso).toLocaleString("fr-FR"));
+  const toLocalInput = (iso) => {
     if (!iso) return "";
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 16);
+  };
+
+  async function renderQr(token) {
+    const canvas = $("qrCanvas");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!token) { $("qrTokenText").textContent = "Enregistrez un RDV pour activer le QR"; return; }
+    $("qrTokenText").textContent = token;
+    if (window.QRCode) await QRCode.toCanvas(canvas, token, { width: 170 });
   }
 
   async function refreshSession() {
     const { data: { session } } = await sb.auth.getSession();
     currentUser = session?.user || null;
-    isMaster = (currentUser?.app_metadata?.role === "master");
+    isMaster = currentUser?.app_metadata?.role === "master";
+    if (isMaster && !userSelectedClientView) masterMode = true;
+    if (!isMaster) { masterMode = false; userSelectedClientView = false; }
 
     $("userEmail").textContent = currentUser ? currentUser.email : "Non connecté";
     $("roleBadge").textContent = !currentUser ? "Invité" : (isMaster ? "Coiffeur" : "Client");
@@ -216,11 +169,7 @@
     $("btnSwitchView").classList.toggle("hidden", !isMaster);
     $("authCard").classList.toggle("hidden", !!currentUser);
 
-    if (!currentUser) {
-      $("clientCard").classList.add("hidden");
-      $("masterCard").classList.add("hidden");
-      return;
-    }
+    if (!currentUser) { $("clientCard").classList.add("hidden"); $("masterCard").classList.add("hidden"); return; }
 
     if (isMaster && masterMode) {
       $("clientCard").classList.add("hidden");
@@ -236,67 +185,41 @@
   }
 
   async function loadMyClient() {
-    const { data, error } = await sb
-      .from("clients")
-      .select("*")
-      .eq("owner_user_id", currentUser.id)
-      .maybeSingle();
-
-    if (error) {
-      setMsg($("clientMsg"), error.message, false);
-      return;
-    }
-
+    const { data, error } = await sb.from("clients").select("*").eq("owner_user_id", currentUser.id).maybeSingle();
+    if (error) return setMsg($("clientMsg"), error.message, false);
     const visits = data?.visits_count || 0;
     $("clientVisits").textContent = `${visits % 6} / 6 (total ${visits})`;
     $("clientLastCut").textContent = data?.last_cut_at ? `${fmtDate(data.last_cut_at)} • ${data.last_style || ""}` : "—";
-    $("clientFirstName").value = data?.first_name || data?.name || "";
+    if (!$("clientFirstName").value) $("clientFirstName").value = data?.first_name || data?.name || "";
     $("clientDate").value = toLocalInput(data?.requested_cut_at);
     $("clientNote").value = data?.requested_slot_note || "";
-
-    const token = data?.personal_qr_token || "";
-    $("qrTokenText").textContent = token || "Carte en préparation...";
-    if (token && window.QRCode) {
-      await QRCode.toCanvas($("qrCanvas"), token, { width: 170 });
-    }
+    await renderQr(data?.personal_qr_token || "");
   }
 
   async function loadClientsMaster() {
-    const { data, error } = await sb
-      .from("clients")
-      .select("*")
-      .order("requested_cut_at", { ascending: true, nullsFirst: false });
-
-    if (error) {
-      setMsg($("masterMsg"), error.message, false);
-      return;
-    }
-    allClients = data || [];
+    const { data, error } = await sb.from("clients").select("*").order("requested_cut_at", { ascending: true, nullsFirst: false });
+    if (error) return setMsg($("masterMsg"), error.message, false);
+    allClients = (data || []).filter((c) => showArchived ? !!c.archived_at : !c.archived_at);
     renderClientsMaster();
   }
 
   function renderClientsMaster() {
     const q = ($("searchInput").value || "").trim().toLowerCase();
-    const list = allClients.filter((c) => {
-      const hay = `${c.first_name || ""} ${c.name || ""} ${c.email || ""} ${c.last_style || ""} ${c.requested_slot_note || ""}`.toLowerCase();
-      return !q || hay.includes(q);
-    });
-
+    const list = allClients.filter((c) => `${c.first_name || ""} ${c.name || ""} ${c.email || ""} ${c.last_style || ""} ${c.requested_slot_note || ""}`.toLowerCase().includes(q));
     $("clientsList").innerHTML = list.map((c) => {
       const displayName = c.first_name || c.name || c.email || "Client";
       const visits = c.visits_count || 0;
       return `
-        <div class="client-item" data-id="${c.id}">
+        <div class="client-item">
           <div class="row" style="align-items:center;">
-            <div>
-              <strong>${displayName}</strong>
-              <span class="badge">${visits % 6}/6</span>
-              <div class="muted">${c.email || ""}</div>
-            </div>
+            <div><strong>${displayName}</strong><span class="badge">${visits % 6}/6</span><div class="muted">${c.email || ""}</div></div>
             <div style="flex:0 0 auto; display:flex; gap:6px; flex-wrap:wrap;">
               <button class="small" onclick="addStampDirect('${c.personal_qr_token || ""}')">+1 coupe</button>
               <button class="secondary small" onclick="toggleReschedule('${c.id}')">Modifier RDV</button>
               <button class="danger small" onclick="deleteRdvMaster('${c.id}')">Effacer RDV</button>
+              ${c.archived_at
+                ? `<button class="secondary small" onclick="toggleArchiveClient('${c.id}', false)">Restaurer</button>`
+                : `<button class="danger small" onclick="toggleArchiveClient('${c.id}', true)">Supprimer client</button>`}
             </div>
           </div>
           <div class="muted" style="margin-top:6px;">
@@ -308,37 +231,33 @@
             <input type="text" id="resch-note-${c.id}" value="${c.requested_slot_note || ""}" placeholder="Note" />
             <button class="small" onclick="saveReschedule('${c.id}')">OK</button>
           </div>
-        </div>
-      `;
+        </div>`;
     }).join("") || `<div class="muted">Aucun client</div>`;
   }
 
-  window.toggleReschedule = (id) => {
-    $("resch-" + id)?.classList.toggle("hidden");
-  };
-
+  window.toggleReschedule = (id) => $("resch-" + id)?.classList.toggle("hidden");
   window.saveReschedule = async (id) => {
-    const dtVal = $("resch-dt-" + id).value;
-    const noteVal = $("resch-note-" + id).value;
-    const iso = dtVal ? new Date(dtVal).toISOString() : null;
+    const dtVal = $("resch-dt-" + id)?.value || "";
+    if (!dtVal) return setMsg($("masterMsg"), "Choisissez date et heure", false);
     const { error } = await sb.rpc("master_manage_cut", {
-      p_client_id: id,
-      p_action: "reschedule",
-      p_new_cut_at: iso,
-      p_new_note: noteVal
+      p_client_id: id, p_action: "reschedule",
+      p_new_cut_at: new Date(dtVal).toISOString(), p_new_note: $("resch-note-" + id)?.value ?? ""
     });
     if (error) return setMsg($("masterMsg"), error.message, false);
     setMsg($("masterMsg"), "RDV mis à jour", true);
     await loadClientsMaster();
   };
-
   window.deleteRdvMaster = async (id) => {
-    const { error } = await sb.rpc("master_manage_cut", {
-      p_client_id: id,
-      p_action: "delete"
-    });
+    const { error } = await sb.rpc("master_manage_cut", { p_client_id: id, p_action: "delete" });
     if (error) return setMsg($("masterMsg"), error.message, false);
     setMsg($("masterMsg"), "RDV supprimé", true);
+    await loadClientsMaster();
+  };
+  window.toggleArchiveClient = async (id, archive) => {
+    if (!confirm(archive ? "Убрать клиента в архив?" : "Вернуть клиента в активный список?")) return;
+    const { error } = await sb.rpc("master_set_client_archived", { p_client_id: id, p_archived: archive });
+    if (error) return setMsg($("masterMsg"), error.message, false);
+    setMsg($("masterMsg"), archive ? "Client archivé" : "Client restauré", true);
     await loadClientsMaster();
   };
 
@@ -346,10 +265,7 @@
     const clean = (token || "").trim();
     if (!clean) return setMsg($("scannerMsg"), "Token QR vide", false);
     const style = ($("scanStyle").value || $("defaultStyle").value || "Dégradé").trim();
-    const { data, error } = await sb.rpc("add_stamp_by_qr", {
-      p_qr_token: clean,
-      p_style: style
-    });
+    const { data, error } = await sb.rpc("add_stamp_by_qr", { p_qr_token: clean, p_style: style });
     if (error) return setMsg($("scannerMsg"), error.message, false);
     const row = Array.isArray(data) ? data[0] : data;
     setMsg($("scannerMsg"), `Tampon ajouté: ${row?.client_name || "Client"} (${row?.cycle_count ?? "?"}/6)`, true);
@@ -361,34 +277,18 @@
   async function startScanner() {
     $("scannerBox").classList.remove("hidden");
     setMsg($("scannerMsg"), "", true);
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setMsg($("scannerMsg"), "Caméra indisponible, utilisez le champ manuel.", false);
-      return;
-    }
+    if (!navigator.mediaDevices?.getUserMedia) return setMsg($("scannerMsg"), "Caméra indisponible", false);
     try {
       scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      const video = $("qrVideo");
-      video.srcObject = scanStream;
-      await video.play();
-
+      const video = $("qrVideo"); video.srcObject = scanStream; await video.play();
       if ("BarcodeDetector" in window) {
         const detector = new BarcodeDetector({ formats: ["qr_code"] });
         scanTimer = setInterval(async () => {
-          try {
-            const codes = await detector.detect(video);
-            if (codes?.length && codes[0].rawValue) {
-              await applyStampByToken(codes[0].rawValue);
-            }
-          } catch (_) {}
+          try { const codes = await detector.detect(video); if (codes?.[0]?.rawValue) await applyStampByToken(codes[0].rawValue); } catch (_) {}
         }, 500);
-      } else {
-        setMsg($("scannerMsg"), "BarcodeDetector non supporté sur ce navigateur: collez le token.", false);
       }
-    } catch (e) {
-      setMsg($("scannerMsg"), e.message || "Erreur caméra", false);
-    }
+    } catch (e) { setMsg($("scannerMsg"), e.message || "Erreur caméra", false); }
   }
-
   function stopScanner() {
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
     if (scanStream) { scanStream.getTracks().forEach((t) => t.stop()); scanStream = null; }
@@ -396,63 +296,40 @@
   }
 
   $("btnLogin").onclick = async () => {
-    const { error } = await sb.auth.signInWithPassword({
-      email: $("authEmail").value.trim(),
-      password: $("authPass").value
-    });
+    const { error } = await sb.auth.signInWithPassword({ email: $("authEmail").value.trim(), password: $("authPass").value });
     if (error) return setMsg($("authMsg"), error.message, false);
-    setMsg($("authMsg"), "", true);
-    await refreshSession();
+    userSelectedClientView = false; masterMode = true; await refreshSession();
   };
-
   $("btnSignup").onclick = async () => {
-    const { error } = await sb.auth.signUp({
-      email: $("authEmail").value.trim(),
-      password: $("authPass").value
-    });
-    if (error) return setMsg($("authMsg"), error.message, false);
-    setMsg($("authMsg"), "Compte créé. Vérifiez vos emails si confirmation activée.", true);
+    const { error } = await sb.auth.signUp({ email: $("authEmail").value.trim(), password: $("authPass").value });
+    setMsg($("authMsg"), error ? error.message : "Compte créé.", !error);
   };
-
-  $("btnLogout").onclick = async () => {
-    stopScanner();
-    masterMode = false;
-    await sb.auth.signOut();
-    await refreshSession();
-  };
-
-  $("btnSwitchView").onclick = async () => {
-    masterMode = !masterMode;
-    await refreshSession();
-  };
-
+  $("btnLogout").onclick = async () => { stopScanner(); masterMode = false; userSelectedClientView = false; await sb.auth.signOut(); await refreshSession(); };
+  $("btnSwitchView").onclick = async () => { masterMode = !masterMode; userSelectedClientView = !masterMode; await refreshSession(); };
   $("btnSaveRdv").onclick = async () => {
     const dtVal = $("clientDate").value;
-    if (!dtVal) return setMsg($("clientMsg"), "Choisissez une date et heure.", false);
+    if (!dtVal) return setMsg($("clientMsg"), "Choisissez date et heure.", false);
     const { error } = await sb.rpc("set_my_requested_cut", {
       p_requested_cut_at: new Date(dtVal).toISOString(),
       p_note: $("clientNote").value.trim() || null,
       p_first_name: $("clientFirstName").value.trim() || null
     });
     if (error) return setMsg($("clientMsg"), error.message, false);
-    setMsg($("clientMsg"), "Demande enregistrée", true);
-    await loadMyClient();
+    setMsg($("clientMsg"), "Demande enregistrée", true); await loadMyClient();
   };
-
   $("btnClearRdv").onclick = async () => {
     const { error } = await sb.rpc("clear_my_requested_cut");
     if (error) return setMsg($("clientMsg"), error.message, false);
-    setMsg($("clientMsg"), "RDV annulé", true);
-    await loadMyClient();
+    setMsg($("clientMsg"), "RDV annulé", true); await loadMyClient();
   };
-
   $("btnOpenScanner").onclick = startScanner;
   $("btnStopScanner").onclick = stopScanner;
   $("btnSubmitToken").onclick = () => applyStampByToken($("manualQrToken").value);
+  $("btnToggleArchived").onclick = async () => { showArchived = !showArchived; $("btnToggleArchived").textContent = showArchived ? "Actifs" : "Archives"; await loadClientsMaster(); };
   $("btnRefreshClients").onclick = loadClientsMaster;
   $("searchInput").oninput = renderClientsMaster;
 
-  sb.auth.onAuthStateChange(() => refreshSession());
+  sb.auth.onAuthStateChange((_e, session) => { currentUser = session?.user || null; refreshSession(); });
   refreshSession();
 </script>
 </body>
