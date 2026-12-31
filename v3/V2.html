@@ -507,6 +507,7 @@
     const list = allClients.filter((c) => `${c.first_name || ""} ${c.name || ""} ${c.email || ""} ${c.last_style || ""}`.toLowerCase().includes(q));
     $("clientsList").innerHTML = list.map((c) => {
       const displayName = c.first_name || c.name || c.email || "Client";
+      const safeName = String(displayName).replace(/'/g, "\\'");
       const visits = c.visits_count || 0;
       const isRewardCycle = visits > 0 && visits % 6 === 0;
       return `
@@ -521,7 +522,8 @@
               <button class="small" onclick="addStampDirect('${c.personal_qr_token || ""}')">+1 coupe</button>
               <button class="secondary small" onclick="toggleReschedule('${c.id}')">Modifier RDV</button>
               ${c.archived_at
-                ? `<button class="secondary small" onclick="toggleArchiveClient('${c.id}', false)">Restaurer</button>`
+                ? `<button class="secondary small" onclick="toggleArchiveClient('${c.id}', false)">Restaurer</button>
+                   <button class="danger small" onclick="deleteClientPermanently('${c.id}', '${safeName}')">Supprimer définitivement</button>`
                 : `<button class="danger small" onclick="toggleArchiveClient('${c.id}', true)">Supprimer client</button>`}
             </div>
           </div>
@@ -559,6 +561,14 @@
     if (error) return setMsg($("masterMsg"), error.message, false);
     setMsg($("masterMsg"), archive ? "Client archivé" : "Client restauré", true);
     await loadClientsMaster();
+  };
+  window.deleteClientPermanently = async (id, name) => {
+    if (!confirm(`Удалить клиента "${name}" навсегда? Это действие нельзя отменить.`)) return;
+    if (!confirm("Точно удалить без восстановления?")) return;
+    const { error } = await sb.rpc("master_delete_client_permanently", { p_client_id: id });
+    if (error) return setMsg($("masterMsg"), error.message, false);
+    setMsg($("masterMsg"), "Client supprimé définitivement", true);
+    await Promise.all([loadAppointmentsMaster(), loadClientsMaster()]);
   };
 
   async function applyStampByToken(token) {
