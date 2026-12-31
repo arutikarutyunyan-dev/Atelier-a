@@ -7,6 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <style>
     :root {
       --bg: #0f0a1f; --card: #1a1233; --card-2: #241947;
@@ -191,8 +192,8 @@
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let currentUser = null, isMaster = false, masterMode = false, userSelectedClientView = false;
-  let showArchived = false, allClients = [], allAppointments = [], seenAppointmentIds = new Set();
-  let scanStream = null, scanTimer = null, rdvChannel = null;
+  let showArchived = false, allClients = [], allAppointments = [];
+  let scanStream = null, scanTimer = null, rdvChannel = null, isApplyingStamp = false;
 
   const $ = (id) => document.getElementById(id);
   const setMsg = (el, text, ok = false) => { el.className = ok ? "msg-ok" : "msg-err"; el.textContent = text || ""; };
@@ -399,31 +400,58 @@
   };
 
   async function applyStampByToken(token) {
+    if (isApplyingStamp) return;
     const clean = (token || "").trim();
     if (!clean) return setMsg($("scannerMsg"), "Token QR vide", false);
-    const style = ($("scanStyle").value || $("defaultStyle").value || "Dégradé").trim();
-    const { data, error } = await sb.rpc("add_stamp_by_qr", { p_qr_token: clean, p_style: style });
-    if (error) return setMsg($("scannerMsg"), error.message, false);
-    const row = Array.isArray(data) ? data[0] : data;
-    setMsg($("scannerMsg"), `Tampon ajouté: ${row?.client_name || "Client"} (${row?.cycle_count ?? "?"}/6)`, true);
-    stopScanner();
-    await loadClientsMaster();
+    isApplyingStamp = true;
+    try {
+      const style = ($("scanStyle").value || $("defaultStyle").value || "Dégradé").trim();
+      const { data, error } = await sb.rpc("add_stamp_by_qr", { p_qr_token: clean, p_style: style });
+      if (error) return setMsg($("scannerMsg"), error.message, false);
+      const row = Array.isArray(data) ? data[0] : data;
+      setMsg($("scannerMsg"), `Tampon ajouté: ${row?.client_name || "Client"} (${row?.cycle_count ?? "?"}/6)`, true);
+      stopScanner();
+      await loadClientsMaster();
+    } finally {
+      isApplyingStamp = false;
+    }
   }
   window.addStampDirect = applyStampByToken;
 
   async function startScanner() {
     $("scannerBox").classList.remove("hidden");
-    setMsg($("scannerMsg"), "", true);
-    if (!navigator.mediaDevices?.getUserMedia) return setMsg($("scannerMsg"), "Caméra indisponible", false);
+    setMsg($("scannerMsg"), "Наведите камеру на QR-код...", true);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return setMsg($("scannerMsg"), "Камера недоступна — введите токен вручную", false);
+    }
     try {
-      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      const video = $("qrVideo"); video.srcObject = scanStream; await video.play();
-      if ("BarcodeDetector" in window) {
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        scanTimer = setInterval(async () => {
-          try { const codes = await detector.detect(video); if (codes?.[0]?.rawValue) await applyStampByToken(codes[0].rawValue); } catch (_) {}
-        }, 500);
-      }
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+      const video = $("qrVideo");
+      video.srcObject = scanStream;
+      video.setAttribute("playsinline", "true");
+      await video.play();
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+
+      scanTimer = setInterval(async () => {
+        if (!scanStream || isApplyingStamp || video.readyState < 2) return;
+        try {
+          if (detector) {
+            const codes = await detector.detect(video);
+            if (codes?.[0]?.rawValue) return await applyStampByToken(codes[0].rawValue);
+          }
+          if (typeof jsQR === "function" && video.videoWidth && video.videoHeight) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+            if (code?.data) await applyStampByToken(code.data);
+          }
+        } catch (_) {}
+      }, 250);
     } catch (e) { setMsg($("scannerMsg"), e.message || "Erreur caméra", false); }
   }
   function stopScanner() {
