@@ -20,7 +20,15 @@
       color: var(--text); min-height: 100vh; padding: 16px;
     }
     .wrap { max-width: 780px; margin: 0 auto; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 14px;
+      animation: cardIn .28s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .row > * { flex: 1 1 180px; }
     h1, h2, h3 { margin: 0 0 10px; }
@@ -28,22 +36,39 @@
     input, button {
       width: 100%; padding: 12px 14px; border-radius: 12px;
       border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 15px;
+      transition: transform .14s ease, background .18s ease, box-shadow .18s ease, border-color .18s ease;
     }
+    input:focus { outline: none; border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(124,92,255,.22); }
     button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; }
-    button:hover { background: var(--accent-2); }
+    button:hover { background: var(--accent-2); transform: translateY(-1px); }
+    button:active { transform: scale(.97); }
     button.secondary { background: var(--card-2); border: 1px solid var(--border); }
     button.danger { background: #6b1d35; }
     button.small { padding: 8px 10px; font-size: 13px; width: auto; }
-    .msg-ok { color: var(--ok); margin-top: 8px; font-size: 14px; }
-    .msg-err { color: var(--err); margin-top: 8px; font-size: 14px; }
+    .msg-ok { color: var(--ok); margin-top: 8px; font-size: 14px; animation: fadeMsg .2s ease; }
+    .msg-err { color: var(--err); margin-top: 8px; font-size: 14px; animation: fadeMsg .2s ease; }
+    @keyframes fadeMsg { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .hidden { display: none; }
     .qr-box {
       display: flex; flex-direction: column; align-items: center; gap: 8px;
       padding: 12px; background: #fff; color: #111; border-radius: 14px; width: fit-content; margin: 0 auto 12px;
+      box-shadow: 0 10px 28px rgba(0,0,0,.28);
     }
     .client-item { background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; background: rgba(124,92,255,.25); font-size: 12px; margin-left: 6px; }
+    .progress-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #2ecc71); transition: width .45s cubic-bezier(.22,1,.36,1); }
+    .rdv-box {
+      background: var(--card-2); border: 1px solid rgba(124,92,255,.35); border-radius: 14px; padding: 14px;
+    }
+    .rdv-pill {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(46,204,113,.16); color: #7ef2ad; margin-bottom: 8px;
+    }
     video { width: 100%; max-height: 280px; border-radius: 12px; background: #000; }
+    @media (prefers-reduced-motion: reduce) {
+      .card, .msg-ok, .msg-err, input, button, .progress-fill { animation: none; transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -79,7 +104,11 @@
       <div id="qrTokenText" style="font-size:12px; font-family:monospace;">Carte en préparation...</div>
     </div>
     <div class="row" style="margin-bottom:12px;">
-      <div class="client-item"><div class="muted">Tampons</div><div id="clientVisits">0 / 6</div></div>
+      <div class="client-item">
+        <div class="muted">Tampons</div>
+        <div id="clientVisits">0 / 6</div>
+        <div class="progress-track"><div class="progress-fill" id="visitsBar"></div></div>
+      </div>
       <div class="client-item"><div class="muted">Dernière coupe</div><div id="clientLastCut">—</div></div>
     </div>
     <h3>Prendre / modifier un RDV</h3>
@@ -95,6 +124,11 @@
       <button class="danger" id="btnClearRdv">Annuler le RDV</button>
     </div>
     <div id="clientMsg"></div>
+  </div>
+
+  <div class="card hidden" id="clientRdvCard">
+    <h2>Mes RDV programmés</h2>
+    <div id="clientRdvList"></div>
   </div>
 
   <div class="card hidden" id="masterCard">
@@ -135,7 +169,7 @@
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let currentUser = null, isMaster = false, masterMode = false, userSelectedClientView = false;
-  let showArchived = false, allClients = [], scanStream = null, scanTimer = null;
+  let showArchived = false, allClients = [], scanStream = null, scanTimer = null, latestClientRow = null;
 
   const $ = (id) => document.getElementById(id);
   const setMsg = (el, text, ok = false) => { el.className = ok ? "msg-ok" : "msg-err"; el.textContent = text || ""; };
@@ -147,6 +181,55 @@
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 16);
   };
+
+  function getReminderText(iso) {
+    const t = new Date(iso).getTime();
+    if (Number.isNaN(t)) return "Rappel actif";
+    const diffHours = Math.round((t - Date.now()) / 36e5);
+    if (diffHours <= 0) return "Rappel : RDV aujourd'hui / passé";
+    if (diffHours < 24) return `Rappel : dans ${diffHours} h`;
+    const days = Math.round(diffHours / 24);
+    return `Rappel : dans ${days} j`;
+  }
+
+  function renderClientRdvSection(row) {
+    const box = $("clientRdvList");
+    if (!row?.requested_cut_at) {
+      box.innerHTML = `<div class="muted">Aucune date programmée pour le moment.</div>`;
+      return;
+    }
+    const note = row.requested_slot_note || "Coupe standard";
+    box.innerHTML = `
+      <div class="rdv-box">
+        <div class="rdv-pill">${getReminderText(row.requested_cut_at)}</div>
+        <div><strong>${fmtDate(row.requested_cut_at)}</strong></div>
+        <div class="muted" style="margin-top:4px;">Note : ${note}</div>
+        <div class="row" style="margin-top:10px;">
+          <button class="secondary small" id="btnDownloadIcs">Ajouter au calendrier (.ics)</button>
+        </div>
+      </div>`;
+    $("btnDownloadIcs").onclick = () => downloadIcs(row.requested_cut_at, note, row.first_name || row.name || "Client");
+  }
+
+  function downloadIcs(iso, note, clientName) {
+    const start = new Date(iso);
+    if (Number.isNaN(start.getTime())) return;
+    const end = new Date(start.getTime() + 45 * 60000);
+    const pad = (n) => String(n).padStart(2, "0");
+    const toUtc = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Atelier A//RDV//FR", "BEGIN:VEVENT",
+      `UID:${Date.now()}@atelier-a`, `DTSTAMP:${toUtc(new Date())}`,
+      `DTSTART:${toUtc(start)}`, `DTEND:${toUtc(end)}`,
+      `SUMMARY:Atelier A — RDV (${clientName})`, `DESCRIPTION:${note}`,
+      "END:VEVENT", "END:VCALENDAR"
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "atelier-a-rdv.ics"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function renderQr(token) {
     const canvas = $("qrCanvas");
@@ -207,16 +290,23 @@
     $("btnSwitchView").classList.toggle("hidden", !isMaster);
     $("authCard").classList.toggle("hidden", !!currentUser);
 
-    if (!currentUser) { $("clientCard").classList.add("hidden"); $("masterCard").classList.add("hidden"); return; }
+    if (!currentUser) {
+      $("clientCard").classList.add("hidden");
+      $("clientRdvCard").classList.add("hidden");
+      $("masterCard").classList.add("hidden");
+      return;
+    }
 
     if (isMaster && masterMode) {
       $("clientCard").classList.add("hidden");
+      $("clientRdvCard").classList.add("hidden");
       $("masterCard").classList.remove("hidden");
       $("btnSwitchView").textContent = "Vue Client";
       await loadClientsMaster();
     } else {
       $("masterCard").classList.add("hidden");
       $("clientCard").classList.remove("hidden");
+      $("clientRdvCard").classList.remove("hidden");
       $("btnSwitchView").textContent = "Espace Coiffeur";
       await loadMyClient();
     }
@@ -225,12 +315,16 @@
   async function loadMyClient() {
     const { data, error } = await sb.from("clients").select("*").eq("owner_user_id", currentUser.id).maybeSingle();
     if (error) return setMsg($("clientMsg"), error.message, false);
+    latestClientRow = data || null;
     const visits = data?.visits_count || 0;
-    $("clientVisits").textContent = `${visits % 6} / 6 (total ${visits})`;
+    const cycle = visits % 6;
+    $("clientVisits").textContent = `${cycle} / 6 (total ${visits})`;
+    $("visitsBar").style.width = `${(cycle / 6) * 100}%`;
     $("clientLastCut").textContent = data?.last_cut_at ? `${fmtDate(data.last_cut_at)} • ${data.last_style || ""}` : "—";
     if (!$("clientFirstName").value) $("clientFirstName").value = data?.first_name || data?.name || "";
     $("clientDate").value = toLocalInput(data?.requested_cut_at);
     $("clientNote").value = data?.requested_slot_note || "";
+    renderClientRdvSection(latestClientRow);
     await renderQr(data?.personal_qr_token || "");
   }
 
